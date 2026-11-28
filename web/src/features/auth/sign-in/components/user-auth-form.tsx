@@ -143,7 +143,7 @@ export function UserAuthForm({
     if (activeView !== null) {
       let titleKey: string = getLoginViewTitleKey(activeView)
       if (hasEnterpriseLogin && activeView === 'oauth') {
-        titleKey = 'Group account sign in'
+        titleKey = 'Sign in to AI Gateway'
       } else if (activeView === 'password') {
         titleKey = 'Username and password sign in'
       }

@@ -1,6 +1,7 @@
 // Static translation keys that don't get picked up by the t('...') regex.
 // These cover dynamic labels (e.g. constants, configs) that are passed into t at runtime.
 export const STATIC_I18N_KEYS = [
+  'Sign in to AI Gateway',
   'Invalid company registration configuration',
   'company login method must be password or platform',
   'Generic / Gemini',
