@@ -76,3 +76,4 @@
 | 082 | 2026-10-28 | 精简渠道内置模型：多渠道清空，OpenAI/Claude/Codex/DeepSeek 保留当前少量项；清空 AWS ID 映射及模型跨区域支持表。 | [详情](details/082-channel-model-lists.md) |
 | 083 | 2026-11-06 | 报价同步支持 --group，默认 Basic；忽略大小写、去除首尾空白，拒绝空值或非唯一匹配。 | `scripts/sync_price_sheet.py` |
 | 084 | 2026-11-28 | 游乐场按插件声明的 SystemOne 协议识别 Jev、Laya 等决策模型及其渠道别名，提供是非、单选、评分表单与 JSON 模式；结果和原始响应分栏、框内滚动，输入与模型选择保留底部，普通聊天与决策逻辑独立。 | [详情](details/084-playground-decision-models.md) |
+| 085 | 2026-11-28 | 移除忘记密码入口、找回与重置页面及匿名重置接口，旧找回链接不再可用。 | [详情](details/085-remove-password-recovery.md) |

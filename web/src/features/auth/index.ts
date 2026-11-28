@@ -7,7 +7,6 @@ export {
   login2fa,
   logout,
   register,
-  sendPasswordResetEmail,
   sendEmailVerification,
   bindEmail,
   createOAuthFlow,
@@ -24,7 +23,6 @@ export type {
   Login2FAResponse,
   TwoFAPayload,
   RegisterPayload,
-  PasswordResetPayload,
   EmailVerificationPayload,
   BindEmailPayload,
   ApiResponse,
@@ -40,7 +38,6 @@ export type {
 export {
   loginFormSchema,
   registerFormSchema,
-  forgotPasswordFormSchema,
   otpFormSchema,
   PASSWORD_MIN_LENGTH,
   OTP_LENGTH,
@@ -48,7 +45,6 @@ export {
   BACKUP_CODE_REGEX,
   OTP_REGEX,
   EMAIL_VERIFICATION_COUNTDOWN,
-  PASSWORD_RESET_COUNTDOWN,
 } from './constants'
 
 // ============================================================================
@@ -88,5 +84,4 @@ export { TermsFooter } from './components/terms-footer'
 export { LegalConsent } from './components/legal-consent'
 export { SignIn } from './sign-in'
 export { SignUp } from './sign-up'
-export { ForgotPassword } from './forgot-password'
 export { Otp } from './otp'

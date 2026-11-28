@@ -41,12 +41,6 @@ export const registerFormSchema = z
     path: ['confirmPassword'],
   })
 
-export const forgotPasswordFormSchema = z.object({
-  email: z.string().email({
-    message: 'Please enter a valid email address',
-  }),
-})
-
 export const otpFormSchema = z.object({
   otp: z.string().min(1, 'Please enter a code.'),
 })
@@ -66,7 +60,6 @@ export const OTP_REGEX = /^\d{6}$/
 // ============================================================================
 
 export const EMAIL_VERIFICATION_COUNTDOWN = 30 // seconds
-export const PASSWORD_RESET_COUNTDOWN = 30 // seconds
 
 // ============================================================================
 // OAuth Constants

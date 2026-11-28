@@ -126,13 +126,7 @@ export const Route = createRootRouteWithContext<{
     if (
       !useAuthStore.getState().auth.user &&
       !pathname.startsWith('/oauth') &&
-      ![
-        '/setup',
-        '/otp',
-        '/sign-up',
-        '/forgot-password',
-        '/reset-password',
-      ].includes(pathname)
+      !['/setup', '/otp', '/sign-up'].includes(pathname)
     ) {
       const { trySilentOIDCLogin } =
         await import('@/features/auth/lib/oidc-silent-login')
