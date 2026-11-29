@@ -266,13 +266,6 @@ export function AccountBindings({ profile, onUpdate }: AccountBindingsProps) {
         className='grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3'
       >
         {bindings.map((binding) => {
-          let actionLabel = t('Bind')
-          if (binding.isBound && binding.id === 'email') {
-            actionLabel = t('Change')
-          } else if (binding.isBound) {
-            actionLabel = t('Bound')
-          }
-
           return (
             <li
               key={binding.id}
@@ -307,11 +300,9 @@ export function AccountBindings({ profile, onUpdate }: AccountBindingsProps) {
                 size='sm'
                 className='h-7 shrink-0 px-2.5 text-xs'
                 onClick={binding.onBind}
-                disabled={
-                  bindingsLocked || (binding.isBound && binding.id !== 'email')
-                }
+                disabled={bindingsLocked || binding.isBound}
               >
-                {actionLabel}
+                {binding.isBound ? t('Bound') : t('Bind')}
               </Button>
             </li>
           )
@@ -411,7 +402,7 @@ export function AccountBindings({ profile, onUpdate }: AccountBindingsProps) {
 
       {/* Email Bind Dialog */}
       <EmailBindDialog
-        open={dialogs.isOpen('email')}
+        open={dialogs.isOpen('email') && !profile.email}
         onOpenChange={(open) =>
           open ? dialogs.open('email') : dialogs.close('email')
         }

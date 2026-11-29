@@ -2604,6 +2604,7 @@
     "Email Domain Restriction": "Email Domain Restriction",
     "Email Domain Whitelist": "Email Domain Whitelist",
     "Email Field": "Email Field",
+    "Email is already bound and cannot be changed.": "Email is already bound and cannot be changed.",
     "Email is empty!": "Email is empty!",
     "Email or password is empty!": "Email or password is empty!",
     "Email sending method": "Email sending method",

@@ -862,6 +862,7 @@ export const STATIC_I18N_KEYS = [
   'Current email verification code',
   'Current password is incorrect.',
   'Email verification code is incorrect.',
+  'Email is already bound and cannot be changed.',
   'Email verification has ended. Start again to continue.',
   'Enter password (8–128 characters)',
   'Long passwords are unavailable until the password storage upgrade is complete.',

@@ -2604,6 +2604,7 @@
     "Email Domain Restriction": "Hạn chế Tên miền Email",
     "Email Domain Whitelist": "Danh sách trắng tên miền email",
     "Email Field": "Trường Email",
+    "Email is already bound and cannot be changed.": "Email đã được liên kết và không thể thay đổi.",
     "Email is empty!": "Email trống!",
     "Email or password is empty!": "Email hoặc mật khẩu trống!",
     "Email sending method": "Phương thức gửi email",

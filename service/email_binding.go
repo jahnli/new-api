@@ -71,9 +71,11 @@ func StartEmailBinding(identity AuthIdentity, authorization *model.AuthFlowAutho
 	if err != nil {
 		return nil, err
 	}
+	if model.NormalizeEmail(user.Email) != "" {
+		return nil, model.ErrEmailAlreadyBound
+	}
 	state := model.EmailBindingState{Authorization: authorization, CurrentEmail: model.NormalizeEmail(user.Email), Email: email, ResendAt: time.Now().Add(model.EmailBindingResendDelay).Unix()}
-	requireOld := state.CurrentEmail != "" && authorization.Method != VerificationMethodTwoFA && authorization.Method != VerificationMethodPasskey
-	codes, err := generateEmailBindingCodes(requireOld)
+	codes, err := generateEmailBindingCodes(false)
 	if err != nil {
 		return nil, err
 	}
@@ -88,17 +90,11 @@ func StartEmailBinding(identity AuthIdentity, authorization *model.AuthFlowAutho
 	}
 	audit.UserID, audit.ActorID = identity.UserID, identity.UserID
 	if err := sendEmailBindingCodes(lang, state, codes, audit); err != nil {
-		// A partially delivered pair must not leave a usable change request.
+		// Failed delivery must not leave a usable binding request.
 		_, _ = model.ConsumeAuthFlow(token, model.AuthFlowMatch{Purpose: model.AuthFlowPurposeEmailBinding, UserId: identity.UserID, SessionId: identity.SessionID})
 		return nil, ErrEmailBindingDelivery
 	}
-	data := emailBindingData(token, flow, &state)
-	if state.CurrentEmail != "" && !requireOld {
-		data.NotificationWarning = NotifyAccountSecurityChangeWithAudit(
-			lang, state.CurrentEmail, i18n.MsgSecurityEventEmailChangeRequested, audit,
-		) != nil
-	}
-	return data, nil
+	return emailBindingData(token, flow, &state), nil
 }
 
 func ResendAccountEmailBinding(identity AuthIdentity, token string, lang string, metadata ...common.SMTPAuditMetadata) (*EmailBindingData, error) {

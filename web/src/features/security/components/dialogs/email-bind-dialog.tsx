@@ -103,6 +103,7 @@ export function EmailBindDialog(props: EmailBindDialogProps) {
     security.error?.code === 'EMAIL_BINDING_LOCKED' ||
     security.error?.code === 'AUTH_FLOW_INVALID' ||
     security.error?.code === 'ACCOUNT_SECURITY_STATE_CHANGED' ||
+    security.error?.code === 'EMAIL_ALREADY_BOUND' ||
     security.error?.code === 'EMAIL_BINDING_DELIVERY_FAILED'
   const expired = Boolean(flow && (!deadline.isActive || terminalFailure))
   const handleOpenChange = (open: boolean) => {
@@ -125,6 +126,7 @@ export function EmailBindDialog(props: EmailBindDialogProps) {
     deadline.start(Math.max(1, Math.ceil(next.expires_at - now)))
   }
   const submit = async (values: EmailBindingValues) => {
+    if (props.currentEmail) return
     if (!flow) {
       const email = values.email.trim().toLowerCase()
       const result = await security.run(async (signal) => {
@@ -190,16 +192,10 @@ export function EmailBindDialog(props: EmailBindDialogProps) {
   return (
     <>
       <Dialog
-        open={props.open && !security.showVerification}
+        open={props.open && !props.currentEmail && !security.showVerification}
         onOpenChange={handleOpenChange}
         title={t('Bind Email')}
-        description={
-          props.currentEmail
-            ? t('Current email: {{email}}. Enter a new email to change.', {
-                email: props.currentEmail,
-              })
-            : t('Bind an email address to your account.')
-        }
+        description={t('Bind an email address to your account.')}
         contentClassName='sm:max-w-md'
         footer={
           <>

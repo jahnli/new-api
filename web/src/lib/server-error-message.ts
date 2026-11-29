@@ -49,6 +49,7 @@ const serverErrorMessageKeys = {
   TWOFA_NOT_ENABLED: 'Two-factor authentication is not enabled.',
   PASSKEY_NOT_FOUND: 'No Passkey is registered.',
   AUTH_FLOW_INVALID: 'Verification flow expired',
+  EMAIL_ALREADY_BOUND: 'Email is already bound and cannot be changed.',
   SECURITY_PROOF_REQUIRED: 'Additional verification required',
   SECURITY_PROOF_EXPIRED:
     'Security verification has expired. Please verify again.',

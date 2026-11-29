@@ -2604,6 +2604,7 @@
     "Email Domain Restriction": "电子邮件域限制",
     "Email Domain Whitelist": "电子邮件域白名单",
     "Email Field": "邮箱字段",
+    "Email is already bound and cannot be changed.": "邮箱已绑定，无法更改。",
     "Email is empty!": "邮箱为空！",
     "Email or password is empty!": "邮箱地址或密码为空！",
     "Email sending method": "邮件发送方式",

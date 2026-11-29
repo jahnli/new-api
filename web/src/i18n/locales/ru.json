@@ -2604,6 +2604,7 @@
     "Email Domain Restriction": "Ограничение по домену Email",
     "Email Domain Whitelist": "Белый список доменов Email",
     "Email Field": "Поле email",
+    "Email is already bound and cannot be changed.": "Адрес электронной почты уже привязан и не может быть изменён.",
     "Email is empty!": "Адрес электронной почты не указан!",
     "Email or password is empty!": "Не указан адрес электронной почты или пароль!",
     "Email sending method": "Способ отправки почты",

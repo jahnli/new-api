@@ -15,6 +15,7 @@ const (
 )
 
 var (
+	ErrEmailAlreadyBound       = errors.New("Email is already bound and cannot be changed.")
 	ErrEmailBindingCodeInvalid = errors.New("Email verification code is incorrect.")
 	ErrEmailBindingLocked      = errors.New("Too many incorrect codes. Start email verification again.")
 	ErrEmailBindingResendWait  = errors.New("Please wait before requesting another verification code.")
@@ -198,8 +199,10 @@ func validateEmailBindingAccountWithTx(tx *gorm.DB, identity AuthSessionIdentity
 	if err := tx.Select("email").First(&user, identity.UserID).Error; err != nil {
 		return err
 	}
-	if NormalizeEmail(user.Email) != state.CurrentEmail || state.CurrentEmail == state.Email {
-		return ErrAccountBindingChanged
+	// Apply the binding-only policy to new requests and flows issued before
+	// email changes were disabled, under the existing account transaction lock.
+	if NormalizeEmail(user.Email) != "" || state.CurrentEmail != "" {
+		return ErrEmailAlreadyBound
 	}
 	return nil
 }

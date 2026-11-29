@@ -2604,6 +2604,7 @@
     "Email Domain Restriction": "メールドメインの制限",
     "Email Domain Whitelist": "メールドメインのホワイトリスト",
     "Email Field": "メールフィールド",
+    "Email is already bound and cannot be changed.": "メールアドレスは連携済みのため変更できません。",
     "Email is empty!": "メールアドレスが空です！",
     "Email or password is empty!": "メールアドレスまたはパスワードが空です！",
     "Email sending method": "メール送信方法",
