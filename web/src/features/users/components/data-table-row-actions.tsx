@@ -12,6 +12,7 @@ import {
   Link2,
   CreditCard,
   BarChart3,
+  FileDown,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -19,6 +20,7 @@ import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { DataTableRowActionMenu } from '@/components/data-table/core/row-action-menu'
+import { TextTooltip } from '@/components/text-tooltip'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenuItem,
@@ -33,6 +35,7 @@ import {
 import type { AdminUserManageAction } from '@/features/auth/secure-verification'
 import { UserStatsDialog } from '@/features/data-overview/components/user-stats-dialog'
 import { UserSubscriptionsDialog } from '@/features/subscriptions/components/dialogs/user-subscriptions-dialog'
+import { useExternalMode } from '@/hooks/use-external-mode'
 import dayjs from '@/lib/dayjs'
 import { handleServerError } from '@/lib/handle-server-error'
 import { AuthOperationError } from '@/lib/secure-verification'
@@ -56,6 +59,7 @@ interface DataTableRowActionsProps {
 
 export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   const { t } = useTranslation()
+  const externalMode = useExternalMode()
   const user = row.original
   const {
     setOpen,
@@ -181,6 +185,21 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
 
   return (
     <div className='-ml-1.5 flex items-center gap-1'>
+      {externalMode && (
+        <TextTooltip content={t('Export settlement statement')}>
+          <Button
+            variant='ghost'
+            size='icon-sm'
+            aria-label={t('Export settlement statement')}
+            onClick={() => {
+              setCurrentRow(user)
+              setOpen('settlement')
+            }}
+          >
+            <FileDown />
+          </Button>
+        </TextTooltip>
+      )}
       <Tooltip>
         <TooltipTrigger
           render={

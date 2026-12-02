@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
+import { useExternalMode } from '@/hooks/use-external-mode'
 
+import { UserSettlementDialog } from './components/user-settlement-dialog'
 import { UsersDeleteDialog } from './components/users-delete-dialog'
 import { UsersMutateDrawer } from './components/users-mutate-drawer'
 import { UsersPrimaryButtons } from './components/users-primary-buttons'
@@ -11,6 +13,7 @@ import { UsersTable } from './components/users-table'
 function UsersContent() {
   const { t } = useTranslation()
   const { open, setOpen, currentRow } = useUsers()
+  const externalMode = useExternalMode()
 
   return (
     <>
@@ -25,6 +28,12 @@ function UsersContent() {
       </SectionPageLayout>
 
       <UsersDeleteDialog />
+      {externalMode && open === 'settlement' && currentRow && (
+        <UserSettlementDialog
+          user={currentRow}
+          onOpenChange={(isOpen) => !isOpen && setOpen(null)}
+        />
+      )}
       <UsersMutateDrawer
         open={open === 'create' || open === 'update'}
         onOpenChange={(isOpen) => !isOpen && setOpen(null)}

@@ -89,6 +89,21 @@ export interface CurrencyFormatOptions {
   fixedFractionDigits?: number
 }
 
+/** Format an amount already denominated in the given currency, without conversion. */
+export function formatCurrencyAmount(
+  amount: number,
+  currency: string,
+  locale?: Intl.LocalesArgument
+): string {
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency,
+    currencyDisplay: 'narrowSymbol',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(amount)
+}
+
 type ResolvedCurrencyFormatOptions = CurrencyFormatOptions & {
   digitsLarge: number
   digitsSmall: number
