@@ -17,7 +17,7 @@ export const MANAGE_ACTION_TITLES: Record<AdminUserManageAction, string> = {
 
 const ACTION_MESSAGES: Record<ManageUserAction, string> = {
   enable: 'User enabled successfully',
-  disable: 'Disable scheduled',
+  disable: 'User disabled successfully',
   schedule_disable: 'Disable scheduled',
   cancel_disable: 'Scheduled disable canceled',
   promote: 'User promoted to admin successfully',

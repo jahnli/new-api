@@ -1555,7 +1555,13 @@ func ManageUser(c *gin.Context) {
 		return
 	}
 	switch req.Action {
-	case "disable", "schedule_disable", "cancel_disable":
+	case "disable":
+		if user.Role == common.RoleRootUser {
+			common.ApiErrorT(c, "Cannot disable super administrator user")
+			return
+		}
+		user.Status = common.UserStatusDisabled
+	case "schedule_disable", "cancel_disable":
 		if user.Role == common.RoleRootUser {
 			common.ApiErrorT(c, "Cannot disable super administrator user")
 			return
@@ -1659,6 +1665,11 @@ func ManageUser(c *gin.Context) {
 			return
 		}
 		if _, err := model.RevokeAllUserSessions(user.Id, "admin_demote"); err != nil {
+			common.ApiError(c, err)
+			return
+		}
+	} else if req.Action == "disable" {
+		if err := model.DisableUserByAdmin(user.Id, c.GetInt("id")); err != nil {
 			common.ApiError(c, err)
 			return
 		}
