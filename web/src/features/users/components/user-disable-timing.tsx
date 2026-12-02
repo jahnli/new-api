@@ -39,7 +39,7 @@ export function UserDisableTiming({
         </TabsTrigger>
       </TabsList>
       <TabsContent value='now' />
-      <TabsContent value='later' className='space-y-2 pt-4'>
+      <TabsContent value='later' className='flex flex-col gap-2 pt-4'>
         <Label htmlFor={dateId}>{t('Scheduled disable')}</Label>
         <DatePicker
           id={dateId}
@@ -51,9 +51,6 @@ export function UserDisableTiming({
             onChange(date ? dayjs(date).startOf('day').unix() : 0)
           }
         />
-        <p className='text-muted-foreground text-xs'>
-          {t('Timezone')} · {Intl.DateTimeFormat().resolvedOptions().timeZone}
-        </p>
         {!!value && value <= Date.now() / 1000 && (
           <p className='text-destructive text-xs' role='alert'>
             {t('Select a future date')}

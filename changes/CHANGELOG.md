@@ -26,14 +26,14 @@
 | 024 | 2026-11-16 | OIDC 开启时优先企业统一登录，保留其他已启用方式；登录页采用分栏极光与光球背景，支持动态效果降级。 | [详情](details/025-ldap-default-login.md) |
 | 026 | 2026-11-16 | 部门查询与通知读取所属公司飞书凭据；非工作时间通知校验公司、平台和身份，不使用全局应用兜底。 | [详情](details/026-feishu-credentials.md) |
 | 027 | 2026-06-23 | 登录与个人信息下发 avatar_url，前端优先用户照片，无图回退。 | [详情](details/028-avatar-url.md) |
-| 029 | 2026-11-25 | 保留 OIDC、微信及自定义提供商；OIDC 支持可选静默登录、MFA 和 Casdoor 双向退出，仅首次注册映射资料及套餐；敏感操作无 2FA／Passkey 时，已绑定且启用的 OIDC 优先于密码验证。 | [详情](details/029-remove-github-discord-telegram-linuxdo-oauth.md) |
+| 029 | 2026-12-02 | 保留 OIDC、微信及自定义提供商；OIDC 支持可选静默登录、MFA 和 Casdoor 双向退出，仅首次注册映射资料及套餐；敏感操作无 2FA／Passkey 时，已绑定且启用的 OIDC 与密码均可用则允许选择，默认 OIDC。 | [详情](details/029-remove-github-discord-telegram-linuxdo-oauth.md) |
 | 032 | 2026-09-05 | 首页与错误页共享飞书联系卡片，通过 FEISHU_SUPPORT_OPEN_ID 配置，未配置隐藏。 | [详情](details/032-feishu-support-contact.md) |
 | 034 | 2026-06-23 | 顶部用户菜单显示用户名及角色图标，悬停打开，不重复展示分组。 | [详情](details/034-profile-dropdown-enhance.md) |
 | 035 | 2026-09-18 | 概览不展示 FAQ 面板或其飞书文档入口。 | [详情](details/035-faq-panel-redesign.md) |
 | 036 | 2026-06-24 | 公告弹窗宽度扩大至 36rem。 | `web/src/components/notification-popover.tsx` |
 | 037 | 2026-10-14 | 按公司更新当前生效的同套餐订阅，保留已用且不新增；支持分类额度调整、高级模型限额及幂等预扣、结算与退款。 | [详情](details/037-subscribe-all-users.md) |
 | 038 | 2026-06-24 | 系统设置侧栏各分组默认展开，支持 NavCollapsible.defaultOpen。 | `web/src/components/layout/types.ts`、`web/src/components/layout/components/nav-group.tsx`、`web/src/components/layout/config/system-settings.config.ts` |
-| 039 | 2026-12-02 | 创建和编辑用户时，账户与扩展字段在桌面分栏、窄屏上下排列，统一保存。用户统计、成本中心与分组联动，支持跨页批量操作及删除验证。管理员可为单个或多个用户设置立即或定时禁用；立即禁用直接停用账户、清除计划并更新认证缓存，状态变化时撤销全部会话；定时禁用由外部任务执行，列表显示计划时间，行菜单可取消计划。共享列头筛选与悬停提示，用户列表对内默认每页 10 条、对外 100 条，分页仅使用 URL 参数与默认值。 | [详情](details/039-user-management-table.md) |
+| 039 | 2026-12-02 | 创建和编辑用户时，账户与扩展字段在桌面分栏、窄屏上下排列，统一保存。用户统计、成本中心与分组联动，支持跨页批量操作及删除验证。管理员可为单个或多个用户设置立即或定时禁用；立即禁用直接停用账户、清除计划并更新认证缓存，状态变化时撤销全部会话；定时禁用由外部任务执行，列表显示计划时间，行菜单可取消计划。单用户禁用弹框支持点击外部关闭，日期展开保持布局稳定；状态列移除请求次数提示，计划时间与状态文字对齐。共享列头筛选与悬停提示，用户列表对内默认每页 10 条、对外 100 条，分页仅使用 URL 参数与默认值。 | [详情](details/039-user-management-table.md) |
 | 040 | 2026-07-17 | 日期范围提供 13 项预设，周范围固定周一至周日。 | [详情](details/040-date-picker-presets.md) |
 | 041 | 2026-11-09 | 员工资料使用五个独立字段，旧 JSON 列保留但不再读写；OIDC 仅首次注册填充，对外裁剪内部字段。 | [详情](details/041-feishu-field-refactor.md) |
 | 042 | 2026-11-09 | 共享用户资料卡按独立字段展示任职信息；手机号、生日、民族、探亲地仅超级管理员可见。 | [详情](details/042-user-profile-hover-card.md) |

@@ -337,6 +337,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
       {disableOpen && (
         <ConfirmDialog
           open
+          closeOnOutsideClick
           onOpenChange={setDisableOpen}
           title={t('Disable')}
           desc={

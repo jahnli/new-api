@@ -507,8 +507,7 @@ function userRoleColumn<T extends UserColumnRow>(
 }
 
 function userStatusColumn<T extends UserColumnRow>(
-  t: (key: string) => string,
-  opts: { requestCountAccessor: keyof T }
+  t: (key: string) => string
 ): ColumnDef<T> {
   return {
     accessorKey: 'status',
@@ -527,30 +526,24 @@ function userStatusColumn<T extends UserColumnRow>(
         : USER_STATUSES[user.status as keyof typeof USER_STATUSES]
       if (!statusConfig) return null
 
-      const requestCount =
-        ((user as Record<string, unknown>)[
-          opts.requestCountAccessor as string
-        ] as number) ?? 0
       return (
-        <Tooltip>
-          <TooltipTrigger render={<div className='-ml-1.5 cursor-help' />}>
-            <StatusBadge
-              label={t(statusConfig.labelKey)}
-              variant={statusConfig.variant}
-              copyable={false}
-            />
-            {!!user.disable_at && !deleted && (
-              <div className='text-muted-foreground text-xs'>
-                {t('Scheduled disable')} · {formatDate(user.disable_at)}
-              </div>
-            )}
-          </TooltipTrigger>
-          <TooltipContent>
-            <p className='text-xs'>
-              {t('Requests:')} {requestCount.toLocaleString()}
-            </p>
-          </TooltipContent>
-        </Tooltip>
+        <div>
+          <StatusBadge
+            label={t(statusConfig.labelKey)}
+            variant={statusConfig.variant}
+            copyable={false}
+            showTooltip={false}
+            className='px-0'
+          />
+          {!!user.disable_at && !deleted && (
+            <div
+              data-table-text='secondary'
+              className='text-muted-foreground !text-[length:calc(var(--text-xs)+1px)]'
+            >
+              {t('Scheduled disable')} · {formatDate(user.disable_at)}
+            </div>
+          )}
+        </div>
       )
     },
     enableSorting: false,
@@ -596,7 +589,8 @@ export interface SharedUserColumnsOptions {
   tokensAccessor: string
   requestsAccessor: string
   modelAccessor: string
-  requestCountAccessor: string
+  /** @deprecated Request counts are no longer displayed in the status column. */
+  requestCountAccessor?: string
   usernameClassName?: string
   groupRatios?: Readonly<Record<string, number>>
 }
@@ -646,9 +640,7 @@ export function useSharedUserColumns<T extends UserColumnRow>(
     })
 
     columns.push({
-      ...userStatusColumn<T>(t, {
-        requestCountAccessor: opts.requestCountAccessor as keyof T,
-      }),
+      ...userStatusColumn<T>(t),
       filterFn: matchesSelectedFilterValues,
     })
     columns.push({
@@ -673,7 +665,6 @@ export function useSharedUserColumns<T extends UserColumnRow>(
     opts.tokensAccessor,
     opts.requestsAccessor,
     opts.modelAccessor,
-    opts.requestCountAccessor,
     opts.usernameClassName,
     opts.groupRatios,
   ])
