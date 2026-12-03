@@ -1,4 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
+import { AvatarImage } from '@semi-intl/avatar/avatar'
 import type { ColumnDef, Row } from '@tanstack/react-table'
 import {
   CalendarDays,
@@ -13,14 +14,12 @@ import { useTranslation } from 'react-i18next'
 import { BadgeListCell } from '@/components/data-table/core/badge-list-cell'
 import { LongText } from '@/components/long-text'
 import { StatusBadge } from '@/components/status-badge'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { getUserInfo } from '@/features/usage-logs/api'
 import { ModelBadge } from '@/features/usage-logs/components/model-badge'
 import { UserProfileHoverCard } from '@/features/users/components/user-profile-hover-card'
 import type { UserColumnRow } from '@/features/users/types'
 import { useDemoMode } from '@/hooks/use-demo-mode'
-import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
 import { formatQuotaWithCurrency } from '@/lib/currency'
 import dayjs from '@/lib/dayjs'
 import { getDemoModeUsername } from '@/lib/demo-mode'
@@ -136,8 +135,6 @@ export function OffHoursIdentityCell(props: {
     audit.user.display_name || audit.user.username,
     props.demoMode
   )
-  const avatarFallback = getUserAvatarFallback(primaryName)
-  const avatarFallbackStyle = getUserAvatarStyle(primaryName)
   const hasDistinctUsername =
     audit.user.display_name && audit.user.display_name !== audit.user.username
   const fallbackUser: UserColumnRow = {
@@ -156,17 +153,12 @@ export function OffHoursIdentityCell(props: {
   }
 
   const avatar = (
-    <Avatar size='sm' className='shrink-0'>
-      {audit.user.avatar_url ? (
-        <AvatarImage src={audit.user.avatar_url} alt={primaryName} />
-      ) : null}
-      <AvatarFallback
-        className='text-xs font-medium text-white'
-        style={avatarFallbackStyle}
-      >
-        {avatarFallback}
-      </AvatarFallback>
-    </Avatar>
+    <AvatarImage
+      name={primaryName}
+      src={audit.user.avatar_url || undefined}
+      size={24}
+      className='text-xs font-medium'
+    />
   )
 
   return (

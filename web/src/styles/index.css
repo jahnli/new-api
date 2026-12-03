@@ -29,6 +29,8 @@ For commercial licensing, please contact support@quantumnous.com
 
 @import './theme.css';
 @import './theme-presets.css';
+@import '@semi-intl/avatar/styles.css' layer(components);
+@import './semi-intl-avatar.css' layer(components);
 
 @layer base {
   :root {

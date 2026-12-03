@@ -1,9 +1,8 @@
+import { AvatarImage } from '@semi-intl/avatar/avatar'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { UserProfileHoverCard } from '@/features/users/components/user-profile-hover-card'
 import type { UserColumnRow } from '@/features/users/types'
-import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
 import { cn } from '@/lib/utils'
 
 import { getUserInfo } from '../api'
@@ -132,25 +131,24 @@ export function LogUserIdentity(props: LogUserIdentityProps) {
       )}
     >
       <UserProfileHoverCard user={user}>
-        <Avatar
-          size={size === 'sm' ? 'sm' : 'default'}
+        <button
+          type='button'
+          aria-label={primaryName}
           className={cn(
-            'shrink-0',
+            'inline-flex size-6 shrink-0 cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             size !== 'sm' && 'size-8.5',
             props.avatarClassName
           )}
           onMouseEnter={handleFetchUser}
+          onFocus={handleFetchUser}
         >
-          {user.avatar_url && (
-            <AvatarImage src={user.avatar_url} alt={primaryName} />
-          )}
-          <AvatarFallback
-            className='font-semibold text-white'
-            style={getUserAvatarStyle(primaryName)}
-          >
-            {getUserAvatarFallback(primaryName)}
-          </AvatarFallback>
-        </Avatar>
+          <AvatarImage
+            name={primaryName}
+            src={user.avatar_url}
+            size={size === 'sm' ? 24 : 34}
+            className='h-full! w-full! text-xs font-semibold'
+          />
+        </button>
       </UserProfileHoverCard>
       <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1'>
         <div

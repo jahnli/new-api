@@ -16,9 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { AvatarImage } from '@semi-intl/avatar/avatar'
+
 import { LongText } from '@/components/long-text'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
 import { getDemoModeUsername } from '@/lib/demo-mode'
 import { buildFeishuUserChatUrl, cn } from '@/lib/utils'
 
@@ -44,19 +44,14 @@ export function UserIdentityCell(props: {
     return <LongText className='w-[130px] font-normal'>{primaryName}</LongText>
   }
 
-  const avatarFallback = getUserAvatarFallback(primaryName)
-  const avatarFallbackStyle = getUserAvatarStyle(primaryName)
   const feishuChatUrl = buildFeishuUserChatUrl(user.open_id)
   const avatarElement = (
-    <Avatar size='sm' className='shrink-0'>
-      {avatarUrl && <AvatarImage src={avatarUrl} alt={primaryName} />}
-      <AvatarFallback
-        className='text-xs font-medium text-white'
-        style={avatarFallbackStyle}
-      >
-        {avatarFallback}
-      </AvatarFallback>
-    </Avatar>
+    <AvatarImage
+      name={primaryName}
+      src={avatarUrl}
+      size={24}
+      className='text-xs font-medium'
+    />
   )
 
   return (

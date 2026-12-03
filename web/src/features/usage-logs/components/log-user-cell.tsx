@@ -1,11 +1,11 @@
+import { AvatarImage } from '@semi-intl/avatar/avatar'
 import { useCallback, useRef, useState } from 'react'
 
 import { TextTooltip } from '@/components/text-tooltip'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { UserProfileHoverCard } from '@/features/users/components/user-profile-hover-card'
 import type { UserColumnRow } from '@/features/users/types'
 import { useDemoMode } from '@/hooks/use-demo-mode'
-import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
 import { getDemoModeUsername } from '@/lib/demo-mode'
 import { buildFeishuUserChatUrl, cn } from '@/lib/utils'
 
@@ -124,8 +124,6 @@ function LogUserProfileCell(props: LogUserCellProps) {
     )
   }
 
-  const avatarFallback = getUserAvatarFallback(primaryName)
-  const avatarFallbackStyle = getUserAvatarStyle(primaryName)
   const feishuChatUrl = buildFeishuUserChatUrl(
     userData?.open_id ?? props.openId
   )
@@ -147,15 +145,12 @@ function LogUserProfileCell(props: LogUserCellProps) {
     gender: props.gender,
   }
   const avatar = (
-    <Avatar size='sm' className='shrink-0'>
-      {avatarUrl && <AvatarImage src={avatarUrl} alt={primaryName} />}
-      <AvatarFallback
-        className='text-xs font-semibold text-white'
-        style={avatarFallbackStyle}
-      >
-        {avatarFallback}
-      </AvatarFallback>
-    </Avatar>
+    <AvatarImage
+      name={primaryName}
+      src={avatarUrl}
+      size={24}
+      className='text-xs font-semibold'
+    />
   )
   const avatarLink = feishuChatUrl ? (
     <a

@@ -1,4 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
+import { AvatarImage } from '@semi-intl/avatar/avatar'
 import type { ColumnDef } from '@tanstack/react-table'
 import { ImageOff, Star } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
@@ -7,7 +8,6 @@ import { useTranslation } from 'react-i18next'
 import { LongText } from '@/components/long-text'
 import { StatusBadge } from '@/components/status-badge'
 import { TextTooltip } from '@/components/text-tooltip'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -21,7 +21,6 @@ import { getUsageLogChannelDisplay } from '@/features/usage-logs/lib/channel-vis
 import { UserProfileHoverCard } from '@/features/users/components/user-profile-hover-card'
 import type { UserColumnRow } from '@/features/users/types'
 import { useDemoMode } from '@/hooks/use-demo-mode'
-import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
 import { formatQuotaWithCurrency } from '@/lib/currency'
 import dayjs from '@/lib/dayjs'
 import { getDemoModeUsername } from '@/lib/demo-mode'
@@ -85,8 +84,6 @@ export function ImageAuditUserCell(props: {
     props.item.display_name || props.item.username || `#${props.item.user_id}`,
     props.demoMode
   )
-  const avatarFallback = getUserAvatarFallback(primaryName)
-  const avatarFallbackStyle = getUserAvatarStyle(primaryName)
   const hasDistinctUsername =
     props.item.display_name && props.item.display_name !== props.item.username
   const fallbackUser: UserColumnRow = {
@@ -114,17 +111,12 @@ export function ImageAuditUserCell(props: {
       ) : (
         <>
           <UserProfileHoverCard user={userData ?? fallbackUser}>
-            <Avatar size='sm' className='shrink-0'>
-              {props.item.avatar_url ? (
-                <AvatarImage src={props.item.avatar_url} alt={primaryName} />
-              ) : null}
-              <AvatarFallback
-                className='text-xs font-semibold text-white'
-                style={avatarFallbackStyle}
-              >
-                {avatarFallback}
-              </AvatarFallback>
-            </Avatar>
+            <AvatarImage
+              name={primaryName}
+              src={props.item.avatar_url || undefined}
+              size={24}
+              className='text-xs font-semibold'
+            />
           </UserProfileHoverCard>
           <div className='flex min-w-0 flex-1 flex-col gap-1'>
             <LongText className='max-w-full font-medium'>

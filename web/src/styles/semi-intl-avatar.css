@@ -1,0 +1,36 @@
+/* Follow the application's selected theme, including portaled profile cards. */
+.si-identity,
+.si-avatar-group,
+.si-hover-card,
+.si-card-3d {
+  --si-text: var(--foreground);
+  --si-muted: var(--muted-foreground);
+  --si-surface: var(--background);
+  --si-border: var(--border);
+  --si-hover: var(--accent);
+  --si-accent: var(--primary);
+}
+
+.si-hover-card.gateway-user-hover-card {
+  --si-surface: var(--popover);
+  --si-text: var(--popover-foreground);
+  width: 20rem;
+  border-radius: var(--radius-lg);
+}
+
+.si-hover-positioner {
+  z-index: 50;
+}
+
+.si-card-3d.gateway-profile-lanyard::before {
+  left: 3rem;
+  right: 3rem;
+  bottom: 2rem;
+  height: 1.75rem;
+  background: rgb(23 37 84 / 10%);
+  filter: blur(24px);
+}
+
+.dark .si-card-3d.gateway-profile-lanyard::before {
+  background: rgb(0 0 0 / 30%);
+}
