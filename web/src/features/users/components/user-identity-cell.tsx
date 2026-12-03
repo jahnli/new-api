@@ -16,14 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { AvatarImage } from '@semi-intl/avatar/avatar'
 
 import { LongText } from '@/components/long-text'
 import { getDemoModeUsername } from '@/lib/demo-mode'
-import { buildFeishuUserChatUrl, cn } from '@/lib/utils'
+import { buildFeishuUserChatUrl } from '@/lib/utils'
 
 import type { UserProfile } from '../types'
-import { UserProfileHoverCard } from './user-profile-hover-card'
+import { GatewayUserAvatar } from './gateway-user-avatar'
 
 export function UserIdentityCell(props: {
   user: UserProfile
@@ -33,8 +32,6 @@ export function UserIdentityCell(props: {
   const user = props.user
   const username = user.username
   const displayName = user.display_name
-  const remark = user.remark
-  const avatarUrl = user.avatar_url
   const primaryName = getDemoModeUsername(
     displayName || username,
     props.demoMode
@@ -45,52 +42,14 @@ export function UserIdentityCell(props: {
   }
 
   const feishuChatUrl = buildFeishuUserChatUrl(user.open_id)
-  const avatarElement = (
-    <AvatarImage
-      name={primaryName}
-      src={avatarUrl}
-      size={24}
-      className='text-xs font-medium'
-    />
-  )
-
   return (
-    <div className='flex w-[130px] min-w-0 items-center gap-2'>
-      <UserProfileHoverCard user={user}>
-        {feishuChatUrl ? (
-          <a
-            href={feishuChatUrl}
-            target='_blank'
-            rel='noopener noreferrer'
-            className='focus-visible:ring-ring rounded-full focus-visible:ring-2 focus-visible:outline-none'
-            onClick={(event) => event.stopPropagation()}
-          >
-            {avatarElement}
-          </a>
-        ) : (
-          avatarElement
-        )}
-      </UserProfileHoverCard>
-      <div className='flex min-w-0 flex-1 flex-col gap-1'>
-        <LongText className='max-w-full font-normal'>{primaryName}</LongText>
-        {(displayName && displayName !== username) || remark ? (
-          <div className='text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs'>
-            {displayName && displayName !== username ? (
-              <LongText
-                className={cn(
-                  'text-muted-foreground/70 min-w-0 flex-1',
-                  props.usernameClassName
-                )}
-              >
-                {username}
-              </LongText>
-            ) : null}
-            {remark ? (
-              <LongText className='max-w-[60px] shrink-0'>{remark}</LongText>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
-    </div>
+    <GatewayUserAvatar
+      user={user}
+      className='w-[130px]'
+      size={24}
+      href={feishuChatUrl || undefined}
+      target='_blank'
+      userIdClassName={props.usernameClassName}
+    />
   )
 }

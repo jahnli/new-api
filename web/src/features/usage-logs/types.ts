@@ -728,6 +728,7 @@ export interface UserInfo {
   job_title?: string
   description?: string
   background_image?: string
+  company?: string
   mobile?: string
   open_id?: string
 }

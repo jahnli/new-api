@@ -40,7 +40,7 @@ export function ProfileLanyard(props: { profile: UserProfile }) {
       user={{
         id: props.profile.id,
         name: getDisplayName(props.profile),
-        username: props.profile.username,
+        userId: props.profile.username,
         avatarUrl: props.profile.avatar_url,
         role: t(getRoleLabelKey(props.profile.role, externalMode)),
       }}

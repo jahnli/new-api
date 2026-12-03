@@ -1,5 +1,4 @@
 /* eslint-disable react-refresh/only-export-components */
-import { AvatarImage } from '@semi-intl/avatar/avatar'
 import type { ColumnDef } from '@tanstack/react-table'
 import { ImageOff, Star } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
@@ -18,7 +17,7 @@ import {
 import { getUserInfo } from '@/features/usage-logs/api'
 import { ModelBadge } from '@/features/usage-logs/components/model-badge'
 import { getUsageLogChannelDisplay } from '@/features/usage-logs/lib/channel-visibility'
-import { UserProfileHoverCard } from '@/features/users/components/user-profile-hover-card'
+import { GatewayUserAvatar } from '@/features/users/components/gateway-user-avatar'
 import type { UserColumnRow } from '@/features/users/types'
 import { useDemoMode } from '@/hooks/use-demo-mode'
 import { formatQuotaWithCurrency } from '@/lib/currency'
@@ -73,6 +72,7 @@ export function ImageAuditUserCell(props: {
         job_title: userInfo.job_title,
         description: userInfo.description,
         background_image: userInfo.background_image,
+        company: userInfo.company,
         mobile: userInfo.mobile,
         open_id: userInfo.open_id,
         gender: userInfo.gender,
@@ -84,8 +84,6 @@ export function ImageAuditUserCell(props: {
     props.item.display_name || props.item.username || `#${props.item.user_id}`,
     props.demoMode
   )
-  const hasDistinctUsername =
-    props.item.display_name && props.item.display_name !== props.item.username
   const fallbackUser: UserColumnRow = {
     id: props.item.user_id,
     username: props.item.username,
@@ -101,36 +99,18 @@ export function ImageAuditUserCell(props: {
     role: 1,
   }
 
+  if (props.demoMode) {
+    return <LongText className='max-w-full font-medium'>{primaryName}</LongText>
+  }
+  const user = userData?.id === props.item.user_id ? userData : fallbackUser
   return (
-    <div
-      className='flex w-full min-w-0 items-center gap-2'
-      onMouseEnter={props.demoMode ? undefined : handleFetchUser}
-    >
-      {props.demoMode ? (
-        <LongText className='max-w-full font-medium'>{primaryName}</LongText>
-      ) : (
-        <>
-          <UserProfileHoverCard user={userData ?? fallbackUser}>
-            <AvatarImage
-              name={primaryName}
-              src={props.item.avatar_url || undefined}
-              size={24}
-              className='text-xs font-semibold'
-            />
-          </UserProfileHoverCard>
-          <div className='flex min-w-0 flex-1 flex-col gap-1'>
-            <LongText className='max-w-full font-medium'>
-              {primaryName}
-            </LongText>
-            {hasDistinctUsername ? (
-              <LongText className='text-muted-foreground/70 max-w-full !text-[13px]'>
-                {props.item.username}
-              </LongText>
-            ) : null}
-          </div>
-        </>
-      )}
-    </div>
+    <GatewayUserAvatar
+      user={user}
+      size={24}
+      className='w-full'
+      nameClassName='font-medium'
+      onHoverOpen={handleFetchUser}
+    />
   )
 }
 

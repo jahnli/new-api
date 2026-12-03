@@ -1,9 +1,8 @@
-import { AvatarImage } from '@semi-intl/avatar/avatar'
 import { useCallback, useRef, useState } from 'react'
 
 import { TextTooltip } from '@/components/text-tooltip'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { UserProfileHoverCard } from '@/features/users/components/user-profile-hover-card'
+import { GatewayUserAvatar } from '@/features/users/components/gateway-user-avatar'
 import type { UserColumnRow } from '@/features/users/types'
 import { useDemoMode } from '@/hooks/use-demo-mode'
 import { getDemoModeUsername } from '@/lib/demo-mode'
@@ -74,6 +73,7 @@ function LogUserProfileCell(props: LogUserCellProps) {
         job_title: info.job_title,
         description: info.description,
         background_image: info.background_image,
+        company: info.company,
         mobile: info.mobile,
         open_id: info.open_id,
         gender: info.gender,
@@ -144,55 +144,20 @@ function LogUserProfileCell(props: LogUserCellProps) {
     open_id: props.openId,
     gender: props.gender,
   }
-  const avatar = (
-    <AvatarImage
-      name={primaryName}
-      src={avatarUrl}
-      size={24}
-      className='text-xs font-semibold'
-    />
-  )
-  const avatarLink = feishuChatUrl ? (
-    <a
-      href={feishuChatUrl}
-      target='_blank'
-      rel='noopener noreferrer'
-      className='focus-visible:ring-ring rounded-full focus-visible:ring-2 focus-visible:outline-none'
-      onClick={(event) => event.stopPropagation()}
-    >
-      {avatar}
-    </a>
-  ) : (
-    avatar
-  )
-
   return (
-    <div
-      className={cn(
-        'flex w-[120px] max-w-full min-w-0 items-center gap-2',
-        props.className
-      )}
-      onMouseEnter={handleFetchUser}
-    >
-      {props.canFetchUserDetails ? (
-        <UserProfileHoverCard user={baseUser}>
-          {avatarLink}
-        </UserProfileHoverCard>
-      ) : (
-        avatarLink
-      )}
-      <div className='flex min-w-0 flex-1 flex-col gap-1'>
-        <TextTooltip content={primaryName} onlyWhenOverflow>
-          <div className='max-w-full truncate'>{primaryName}</div>
-        </TextTooltip>
-        {primaryName !== resolvedUsername ? (
-          <div className='text-muted-foreground/70 flex min-w-0 items-center gap-1.5 text-xs'>
-            <TextTooltip content={resolvedUsername} onlyWhenOverflow>
-              <div className='min-w-0 flex-1 truncate'>{resolvedUsername}</div>
-            </TextTooltip>
-          </div>
-        ) : null}
-      </div>
-    </div>
+    <GatewayUserAvatar
+      user={{
+        ...baseUser,
+        display_name: primaryName,
+        username: resolvedUsername,
+        avatar_url: avatarUrl,
+      }}
+      className={cn('w-[120px]', props.className)}
+      size={24}
+      href={feishuChatUrl || undefined}
+      target='_blank'
+      hoverCard={props.canFetchUserDetails === true}
+      onHoverOpen={handleFetchUser}
+    />
   )
 }

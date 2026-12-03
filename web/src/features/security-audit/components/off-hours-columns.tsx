@@ -1,5 +1,4 @@
 /* eslint-disable react-refresh/only-export-components */
-import { AvatarImage } from '@semi-intl/avatar/avatar'
 import type { ColumnDef, Row } from '@tanstack/react-table'
 import {
   CalendarDays,
@@ -17,7 +16,7 @@ import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { getUserInfo } from '@/features/usage-logs/api'
 import { ModelBadge } from '@/features/usage-logs/components/model-badge'
-import { UserProfileHoverCard } from '@/features/users/components/user-profile-hover-card'
+import { GatewayUserAvatar } from '@/features/users/components/gateway-user-avatar'
 import type { UserColumnRow } from '@/features/users/types'
 import { useDemoMode } from '@/hooks/use-demo-mode'
 import { formatQuotaWithCurrency } from '@/lib/currency'
@@ -114,6 +113,7 @@ export function OffHoursIdentityCell(props: {
         job_title: userInfo.job_title,
         description: userInfo.description,
         background_image: userInfo.background_image,
+        company: userInfo.company,
         mobile: userInfo.mobile,
         open_id: userInfo.open_id,
         gender: userInfo.gender,
@@ -135,8 +135,6 @@ export function OffHoursIdentityCell(props: {
     audit.user.display_name || audit.user.username,
     props.demoMode
   )
-  const hasDistinctUsername =
-    audit.user.display_name && audit.user.display_name !== audit.user.username
   const fallbackUser: UserColumnRow = {
     id: audit.user.user_id,
     username: audit.user.username,
@@ -152,20 +150,8 @@ export function OffHoursIdentityCell(props: {
     role: 1,
   }
 
-  const avatar = (
-    <AvatarImage
-      name={primaryName}
-      src={audit.user.avatar_url || undefined}
-      size={24}
-      className='text-xs font-medium'
-    />
-  )
-
   return (
-    <div
-      className='flex w-full min-w-0 items-center gap-1.5'
-      onMouseEnter={props.demoMode ? undefined : handleFetchUser}
-    >
+    <div className='flex w-full min-w-0 items-center gap-1.5'>
       <div className='flex size-6 shrink-0 items-center justify-center'>
         {hasMultipleDays ? (
           <Button
@@ -189,21 +175,13 @@ export function OffHoursIdentityCell(props: {
           <LongText className='max-w-full font-medium'>{primaryName}</LongText>
         </div>
       ) : (
-        <>
-          <UserProfileHoverCard user={userData ?? fallbackUser}>
-            {avatar}
-          </UserProfileHoverCard>
-          <div className='flex min-w-0 flex-1 flex-col gap-1'>
-            <LongText className='max-w-full font-medium'>
-              {primaryName}
-            </LongText>
-            {hasDistinctUsername ? (
-              <LongText className='text-muted-foreground/70 max-w-full !text-[13px]'>
-                {audit.user.username}
-              </LongText>
-            ) : null}
-          </div>
-        </>
+        <GatewayUserAvatar
+          user={userData?.id === audit.user.user_id ? userData : fallbackUser}
+          size={24}
+          className='min-w-0 flex-1'
+          nameClassName='font-medium'
+          onHoverOpen={handleFetchUser}
+        />
       )}
       <StatusBadge
         label={`${audit.user.days} ${t('days')}`}

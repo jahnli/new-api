@@ -1,6 +1,5 @@
 /* Follow the application's selected theme, including portaled profile cards. */
 .si-identity,
-.si-avatar-group,
 .si-hover-card,
 .si-card-3d {
   --si-text: var(--foreground);

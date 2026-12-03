@@ -1,7 +1,6 @@
-import { AvatarImage } from '@semi-intl/avatar/avatar'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
-import { UserProfileHoverCard } from '@/features/users/components/user-profile-hover-card'
+import { GatewayUserAvatar } from '@/features/users/components/gateway-user-avatar'
 import type { UserColumnRow } from '@/features/users/types'
 import { cn } from '@/lib/utils'
 
@@ -87,6 +86,7 @@ export function LogUserIdentity(props: LogUserIdentityProps) {
         job_title: userInfo.job_title,
         description: userInfo.description,
         background_image: userInfo.background_image,
+        company: userInfo.company,
         mobile: userInfo.mobile,
         open_id: userInfo.open_id,
         gender: userInfo.gender,
@@ -116,62 +116,28 @@ export function LogUserIdentity(props: LogUserIdentityProps) {
     gender: props.gender,
   }
   const user = userData?.id === props.userId ? userData : fallbackUser
-  const primaryName = user.display_name || user.username
-  const shouldShowUsername =
-    Boolean(user.username) && user.username !== primaryName
   const size = props.size ?? 'default'
   const textClasses = SIZE_TEXT_CLASSES[size]
 
   return (
     <div
       className={cn(
-        'flex min-w-0 flex-1 items-center gap-3',
+        'flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1',
         size === 'sm' && 'gap-2',
         props.className
       )}
     >
-      <UserProfileHoverCard user={user}>
-        <button
-          type='button'
-          aria-label={primaryName}
-          className={cn(
-            'inline-flex size-6 shrink-0 cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            size !== 'sm' && 'size-8.5',
-            props.avatarClassName
-          )}
-          onMouseEnter={handleFetchUser}
-          onFocus={handleFetchUser}
-        >
-          <AvatarImage
-            name={primaryName}
-            src={user.avatar_url}
-            size={size === 'sm' ? 24 : 34}
-            className='h-full! w-full! text-xs font-semibold'
-          />
-        </button>
-      </UserProfileHoverCard>
-      <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1'>
-        <div
-          className={cn('flex min-w-24 shrink-0 flex-col', props.nameClassName)}
-        >
-          <span className={cn('truncate font-medium', textClasses.name)}>
-            {primaryName}
-          </span>
-          {shouldShowUsername && (
-            <span
-              className={cn(
-                'text-muted-foreground/70 truncate',
-                textClasses.username
-              )}
-            >
-              {user.username}
-            </span>
-          )}
-        </div>
-        {props.children && (
-          <div className='min-w-0 flex-1 space-y-1'>{props.children}</div>
-        )}
-      </div>
+      <GatewayUserAvatar
+        user={user}
+        size={size === 'sm' ? 24 : 34}
+        nameClassName={cn('font-medium', textClasses.name, props.nameClassName)}
+        userIdClassName={textClasses.username}
+        avatarClassName={props.avatarClassName}
+        onHoverOpen={handleFetchUser}
+      />
+      {props.children && (
+        <div className='min-w-0 flex-1 space-y-1'>{props.children}</div>
+      )}
     </div>
   )
 }
