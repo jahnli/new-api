@@ -520,7 +520,7 @@ export function useCommonLogsColumns(
                 responseModel={modelInfo.responseModel}
                 truncateText
               />
-              {isSuperAdmin && requestPlugins?.length ? (
+              {requestPlugins?.length ? (
                 <RequestPluginLogMarker items={requestPlugins} />
               ) : null}
             </div>
