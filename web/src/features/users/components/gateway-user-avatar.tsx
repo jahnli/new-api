@@ -43,9 +43,6 @@ function ProfileIconWithTooltip(props: {
   )
 }
 
-const DEFAULT_BANNER =
-  'linear-gradient(135deg, rgb(0, 90, 210) 0%, rgb(160, 210, 255) 100%)'
-
 const ROLE_TOOLTIP_LABELS: Partial<Record<number, string>> = {
   [USER_ROLE.USER]: '普通用户',
   [USER_ROLE.BU_BP]: 'BP',
@@ -127,9 +124,7 @@ export function GatewayUserAvatar(props: GatewayUserAvatarProps) {
         props.hoverCard === false
           ? undefined
           : {
-              background: user.background_image
-                ? `url(${JSON.stringify(user.background_image)})`
-                : DEFAULT_BANNER,
+              backgroundUrl: user.background_image,
               avatarUrl: user.avatar_url,
               name: primaryName,
               userId: user.username,

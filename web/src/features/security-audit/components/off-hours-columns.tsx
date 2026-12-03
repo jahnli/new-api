@@ -73,7 +73,13 @@ export function OffHoursIdentityCell(props: {
   const [userData, setUserData] = useState<UserColumnRow | null>(null)
   const fetchedUserId = useRef<number | null>(null)
 
+  const profileRequest = useRef<{ id: number; promise: Promise<void> } | null>(
+    null
+  )
   const handleFetchUser = useCallback(() => {
+    if (profileRequest.current?.id === audit.user.user_id) {
+      return profileRequest.current.promise
+    }
     if (
       props.demoMode ||
       audit.kind !== 'user' ||
@@ -83,7 +89,7 @@ export function OffHoursIdentityCell(props: {
     }
 
     fetchedUserId.current = audit.user.user_id
-    void getUserInfo(audit.user.user_id).then((response) => {
+    const request = getUserInfo(audit.user.user_id).then((response) => {
       if (!response.success || !response.data) return
 
       const userInfo = response.data
@@ -119,6 +125,8 @@ export function OffHoursIdentityCell(props: {
         gender: userInfo.gender,
       })
     })
+    profileRequest.current = { id: audit.user.user_id, promise: request }
+    return request
   }, [audit, props.demoMode])
 
   if (audit.kind !== 'user') {

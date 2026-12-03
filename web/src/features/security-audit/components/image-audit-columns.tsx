@@ -38,11 +38,17 @@ export function ImageAuditUserCell(props: {
   const [userData, setUserData] = useState<UserColumnRow | null>(null)
   const fetchedUserId = useRef<number | null>(null)
 
+  const profileRequest = useRef<{ id: number; promise: Promise<void> } | null>(
+    null
+  )
   const handleFetchUser = useCallback(() => {
+    if (profileRequest.current?.id === props.item.user_id) {
+      return profileRequest.current.promise
+    }
     if (props.demoMode || fetchedUserId.current === props.item.user_id) return
 
     fetchedUserId.current = props.item.user_id
-    void getUserInfo(props.item.user_id).then((response) => {
+    const request = getUserInfo(props.item.user_id).then((response) => {
       if (!response.success || !response.data) return
 
       const userInfo = response.data
@@ -78,6 +84,8 @@ export function ImageAuditUserCell(props: {
         gender: userInfo.gender,
       })
     })
+    profileRequest.current = { id: props.item.user_id, promise: request }
+    return request
   }, [props.demoMode, props.item.user_id])
 
   const primaryName = getDemoModeUsername(

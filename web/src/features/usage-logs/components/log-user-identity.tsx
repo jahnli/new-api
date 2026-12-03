@@ -46,7 +46,13 @@ export function LogUserIdentity(props: LogUserIdentityProps) {
   const [userData, setUserData] = useState<UserColumnRow | null>(null)
   const fetchedUserIdRef = useRef<number | null>(null)
 
+  const profileRequest = useRef<{ id: number; promise: Promise<void> } | null>(
+    null
+  )
   const handleFetchUser = useCallback(() => {
+    if (profileRequest.current?.id === props.userId) {
+      return profileRequest.current.promise
+    }
     if (
       props.canFetchDetails === false ||
       props.userId <= 0 ||
@@ -56,7 +62,7 @@ export function LogUserIdentity(props: LogUserIdentityProps) {
     }
 
     fetchedUserIdRef.current = props.userId
-    void getUserInfo(props.userId).then((response) => {
+    const request = getUserInfo(props.userId).then((response) => {
       if (!response.success || !response.data) return
 
       const userInfo = response.data
@@ -92,6 +98,8 @@ export function LogUserIdentity(props: LogUserIdentityProps) {
         gender: userInfo.gender,
       })
     })
+    profileRequest.current = { id: props.userId, promise: request }
+    return request
   }, [props.canFetchDetails, props.userId])
 
   useEffect(() => {

@@ -33,7 +33,13 @@ function LogUserProfileCell(props: LogUserCellProps) {
   const [userData, setUserData] = useState<UserColumnRow | null>(null)
   const fetchedRef = useRef(false)
 
+  const profileRequest = useRef<{ id: number; promise: Promise<void> } | null>(
+    null
+  )
   const handleFetchUser = useCallback(() => {
+    if (profileRequest.current?.id === props.userId) {
+      return profileRequest.current.promise
+    }
     if (
       demoMode ||
       !props.canFetchUserDetails ||
@@ -43,7 +49,7 @@ function LogUserProfileCell(props: LogUserCellProps) {
       return
     }
     fetchedRef.current = true
-    void getUserInfo(props.userId).then((response) => {
+    const request = getUserInfo(props.userId).then((response) => {
       if (!response.success || !response.data) return
 
       const info = response.data
@@ -79,6 +85,8 @@ function LogUserProfileCell(props: LogUserCellProps) {
         gender: info.gender,
       })
     })
+    profileRequest.current = { id: props.userId, promise: request }
+    return request
   }, [
     demoMode,
     props.canFetchUserDetails,
