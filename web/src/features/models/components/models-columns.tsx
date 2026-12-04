@@ -97,8 +97,8 @@ export function useModelsColumns(
       {
         accessorKey: 'model_name',
         header: t('Model'),
-        size: 310,
-        minSize: 250,
+        size: 260,
+        minSize: 220,
         enableHiding: false,
         meta: { mobileTitle: true },
         cell: ({ row }) => {
@@ -106,7 +106,7 @@ export function useModelsColumns(
           const vendor = vendorMap.get(model.vendor_id ?? 0)
           const iconKey = model.icon || vendor?.icon || model.model_name[0]
           return (
-            <div className='flex max-w-[320px] min-w-0 items-start gap-2.5 py-1'>
+            <div className='flex max-w-[260px] min-w-0 items-start gap-2.5 py-1'>
               <span className='mt-1 flex size-6 shrink-0 items-center justify-center'>
                 {getLobeIcon(iconKey, 24)}
               </span>
@@ -213,6 +213,19 @@ export function useModelsColumns(
         cell: ({ row }) => <ModelSquareStatus model={row.original} />,
       },
       {
+        accessorKey: 'description',
+        header: t('Description'),
+        size: 220,
+        enableSorting: false,
+        cell: ({ row }) => (
+          <DescriptionCell
+            modelName={row.original.model_name}
+            description={row.original.description ?? ''}
+          />
+        ),
+        meta: { mobileHidden: true },
+      },
+      {
         id: 'connections',
         header: t('Channels and groups'),
         size: 180,
@@ -247,7 +260,7 @@ export function useModelsColumns(
       {
         accessorKey: 'tags',
         header: t('Tags'),
-        size: 180,
+        size: 90,
         enableSorting: false,
         meta: { mobileHidden: true },
         cell: ({ row }) => (
@@ -322,19 +335,6 @@ export function useModelsColumns(
         enableSorting: false,
         cell: ({ row }) =>
           rules[row.original.name_rule as 0 | 1 | 2 | 3]?.label,
-        meta: { mobileHidden: true },
-      },
-      {
-        accessorKey: 'description',
-        header: t('Description'),
-        size: 180,
-        enableSorting: false,
-        cell: ({ row }) => (
-          <DescriptionCell
-            modelName={row.original.model_name}
-            description={row.original.description ?? ''}
-          />
-        ),
         meta: { mobileHidden: true },
       },
       {

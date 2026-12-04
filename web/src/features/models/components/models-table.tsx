@@ -192,7 +192,6 @@ export function ModelsTable() {
     columns,
     totalCount,
     initialColumnVisibility: {
-      description: false,
       id: false,
       vendor_id: false,
       name_rule: false,
