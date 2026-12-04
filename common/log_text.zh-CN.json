@@ -1,7 +1,4 @@
 {
-  "[startup] %s started": "[startup] %s 开始",
-  "[startup] %s elapsed=%s": "[startup] %s 耗时=%s",
-  "[startup] HTTP setup finished in %s; starting listener": "[startup] HTTP 初始化完成，启动累计耗时 %s；即将启动监听",
   "%d quota points": "%d 点额度",
   "%s %s started": "%s %s 已启动",
   "%s after refresh: %s": "%s（刷新凭证后重试）: %s",
@@ -398,7 +395,6 @@
   "creem topup failed: %s": "Creem 充值失败: %s",
   "dashboard authentication error: %s": "控制台登录校验出错: %s",
   "data handler goroutine panic: %v": "数据处理 goroutine 发生 panic: %v",
-  "database migration completed in %s": "数据库迁移完成，耗时 %s",
   "database migration started": "开始数据库迁移",
   "do request failed: %s": "请求上游失败: %s",
   "downloading file from worker: %s, reason: %s": "通过 Worker 下载文件: %s，原因: %s",
