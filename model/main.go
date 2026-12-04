@@ -184,6 +184,9 @@ func chooseDB(envName string, isLog bool) (*gorm.DB, common.DatabaseType, error)
 }
 
 func InitDB() (err error) {
+	var timing common.StartupTimer
+	defer timing.End()
+	timing.Start("database.main.connect")
 	db, dbType, err := chooseDB("SQL_DSN", false)
 	if err == nil {
 		common.SetMainDatabaseType(dbType)
@@ -197,13 +200,16 @@ func InitDB() (err error) {
 		DB = db
 		// MySQL charset/collation startup check: ensure Chinese-capable charset
 		if common.UsingMainDatabase(common.DatabaseTypeMySQL) {
+			timing.Start("database.main.charset_check")
 			if err := checkMySQLChineseSupport(DB); err != nil {
 				panic(err)
 			}
 		}
+		timing.Start("database.main.quota_schema_check")
 		if err := ensureUserQuotaColumns(DB, common.MainDatabaseType()); err != nil {
 			return err
 		}
+		timing.Start("database.main.connection_pool")
 		sqlDB, err := DB.DB()
 		if err != nil {
 			return err
@@ -213,6 +219,7 @@ func InitDB() (err error) {
 		sqlDB.SetConnMaxLifetime(time.Second * time.Duration(common.GetEnvOrDefault("SQL_MAX_LIFETIME", 60)))
 
 		if !common.IsMasterNode {
+			timing.Start("database.main.legacy_token_deadline")
 			// Only the master node migrates. A node that cannot read the deadline
 			// keeps rejecting legacy access tokens instead of refusing to start.
 			if err := EnsureLegacyAccessTokenRetireAt(common.GetTimestamp()); err != nil {
@@ -224,9 +231,12 @@ func InitDB() (err error) {
 		if common.UsingMainDatabase(common.DatabaseTypeMySQL) {
 			//_, _ = sqlDB.Exec("ALTER TABLE channels MODIFY model_mapping TEXT;") // TODO: delete this line when most users have upgraded
 		}
+		migrationStarted := time.Now()
+		timing.Start("database.main.migrate")
 		common.SysLog(common.LogText("database migration started"))
 		err = migrateDB()
 		if err == nil {
+			common.SysLog(common.LogText("database migration completed in %s", time.Since(migrationStarted)))
 			common.RegisterSMTPAuditRecorder(RecordSMTPAudit)
 		}
 		return err
@@ -237,15 +247,19 @@ func InitDB() (err error) {
 }
 
 func InitLogDB() (err error) {
+	var timing common.StartupTimer
+	defer timing.End()
 	if os.Getenv("LOG_SQL_DSN") == "" {
 		LOG_DB = DB
 		common.SetLogDatabaseType(common.MainDatabaseType())
 		initCol()
 		if common.IsMasterNode {
+			timing.Start("database.log.shared.audit_migrate")
 			return MigrateAuditLogs()
 		}
 		return
 	}
+	timing.Start("database.log.connect")
 	db, dbType, err := chooseDB("LOG_SQL_DSN", true)
 	if err == nil {
 		common.SetLogDatabaseType(dbType)
@@ -256,10 +270,12 @@ func InitLogDB() (err error) {
 		LOG_DB = db
 		// If log DB is MySQL, also ensure Chinese-capable charset
 		if common.UsingLogDatabase(common.DatabaseTypeMySQL) {
+			timing.Start("database.log.charset_check")
 			if err := checkMySQLChineseSupport(LOG_DB); err != nil {
 				panic(err)
 			}
 		}
+		timing.Start("database.log.connection_pool")
 		sqlDB, err := LOG_DB.DB()
 		if err != nil {
 			return err
@@ -272,6 +288,7 @@ func InitLogDB() (err error) {
 			return nil
 		}
 		common.SysLog(common.LogText("database migration started"))
+		timing.Start("database.log.migrate")
 		err = migrateLOGDB()
 		return err
 	} else {
@@ -293,10 +310,15 @@ func ensureUserQuotaColumns(db *gorm.DB, dbType common.DatabaseType) error {
 	if db == nil || dbType == common.DatabaseTypeSQLite {
 		return nil
 	}
+	var timing common.StartupTimer
+	defer timing.End()
+	timing.Start("database.main.users.has_table")
 	if !db.Migrator().HasTable(&User{}) {
 		return nil
 	}
+	timing.Start("database.main.users.column_types")
 	columnTypes, err := db.Migrator().ColumnTypes(&User{})
+	timing.End()
 	if err != nil {
 		return fmt.Errorf("failed to inspect users schema: %w", err)
 	}
@@ -327,25 +349,34 @@ func is64BitIntegerType(dbType common.DatabaseType, dataType string) bool {
 }
 
 func migrateDB() error {
+	var timing common.StartupTimer
+	defer timing.End()
+	timing.Start("migration.token_key_uniqueness")
 	if err := migrateTokenKeyUniqueness(DB); err != nil {
 		return err
 	}
+	timing.Start("migration.retired_user_columns")
 	if err := migrateRetiredUserColumns(DB, common.MainDatabaseType()); err != nil {
 		return err
 	}
+	timing.Start("migration.prefill_group_uniqueness")
 	if err := migratePrefillGroupUniqueness(DB); err != nil {
 		return err
 	}
 	// Migrate price_amount column from float/double to decimal for existing tables
+	timing.Start("migration.subscription_plan_price_amount")
 	migrateSubscriptionPlanPriceAmount()
 	// Migrate model_limits column from varchar to text for existing tables
+	timing.Start("migration.token_model_limits")
 	if err := migrateTokenModelLimitsToText(); err != nil {
 		return err
 	}
+	timing.Start("migration.option_primary_key")
 	if err := migrateOptionPrimaryKey(DB); err != nil {
 		common.SysError(common.LogText("failed to migrate options primary key: %s", err.Error()))
 	}
 
+	timing.Start("migration.retired_redemptions")
 	if DB.Migrator().HasTable("redemptions") {
 		if err := DB.Migrator().DropTable("redemptions"); err != nil {
 			common.SysError("failed to drop redemptions table: " + err.Error())
@@ -354,6 +385,7 @@ func migrateDB() error {
 		}
 	}
 
+	timing.Start("migration.main.auto_migrate")
 	err := DB.AutoMigrate(
 		&Channel{},
 		&Token{},
@@ -400,6 +432,7 @@ func migrateDB() error {
 	if err != nil {
 		return err
 	}
+	timing.Start("migration.user_settlement_modes")
 	if err := DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Unscoped().Model(&User{}).
 			Where("customer_type IN ? OR customer_type IS NULL", []string{"", CustomerTypeUnset, CustomerTypeTrial}).
@@ -414,12 +447,15 @@ func migrateDB() error {
 	}); err != nil {
 		return fmt.Errorf("normalize user settlement modes: %w", err)
 	}
+	timing.Start("migration.user_auth_versions")
 	if err := InitializeUserAuthVersions(); err != nil {
 		return err
 	}
+	timing.Start("migration.legacy_token_deadline")
 	if err := EnsureLegacyAccessTokenRetireAt(common.GetTimestamp()); err != nil {
 		return fmt.Errorf("initialize legacy access token deadline: %w", err)
 	}
+	timing.Start("migration.subscription_plan_schema")
 	if common.UsingMainDatabase(common.DatabaseTypeSQLite) {
 		if err := ensureSubscriptionPlanTableSQLite(); err != nil {
 			return err
@@ -433,9 +469,13 @@ func migrateDB() error {
 }
 
 func migrateLOGDB() error {
+	var timing common.StartupTimer
+	defer timing.End()
+	timing.Start("migration.log.audit")
 	if err := MigrateAuditLogs(); err != nil {
 		return err
 	}
+	timing.Start("migration.log.schema")
 	if common.UsingLogDatabase(common.DatabaseTypeClickHouse) {
 		return migrateClickHouseLogDB()
 	}

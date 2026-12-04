@@ -59,6 +59,18 @@ func (d postgresMigrationDialector) Migrator(db *gorm.DB) gorm.Migrator {
 type postgresSchemaMigrator struct{ postgres.Migrator }
 
 func (m postgresSchemaMigrator) MigrateColumn(value any, field *schema.Field, column gorm.ColumnType) error {
+	if field.Serializer != nil && field.HasDefaultValue && field.DefaultValueInterface == nil {
+		// GORM leaves SQL quotes in slice/map serializer defaults, while the
+		// PostgreSQL driver returns the unquoted value. Compare equivalent
+		// literals without changing the model used for actual schema changes.
+		// Otherwise every restart repeats SET DEFAULT and takes a table lock.
+		if stored, ok := column.DefaultValue(); ok && field.DefaultValue == "'"+strings.ReplaceAll(stored, "'", "''")+"'" {
+			comparisonField := *field
+			comparisonField.DefaultValue = stored
+			comparisonField.DefaultValueInterface = stored
+			field = &comparisonField
+		}
+	}
 	if column.DatabaseTypeName() == "bpchar" && strings.HasPrefix(strings.ToLower(string(field.DataType)), "char(") {
 		// PostgreSQL reports CHAR(n) as bpchar. Normalize the name, retaining
 		// Length() so a real CHAR length change still triggers migration.
