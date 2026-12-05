@@ -1,4 +1,8 @@
-import { UserAvatar, type UserAvatarProps } from '@semi-intl/avatar/avatar'
+import {
+  UserAvatar,
+  type UserAvatarProps,
+  type UserAvatarProfileField,
+} from '@semi-intl/avatar/avatar'
 import { Mars, Venus, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
@@ -16,11 +20,6 @@ interface GatewayUserAvatarProps extends Omit<
 > {
   user: UserProfile
   hoverCard?: boolean
-}
-
-interface ProfileFieldEntry {
-  label: string
-  value?: string | null
 }
 
 function ProfileIconWithTooltip(props: {
@@ -69,40 +68,40 @@ export function GatewayUserAvatar(props: GatewayUserAvatarProps) {
       : ROLE_TOOLTIP_LABELS[user.role]
   const isRoot = useAuthStore((s) => s.auth.user?.role) === USER_ROLE.ROOT
 
-  const rootOnlyFields: ProfileFieldEntry[] = isRoot
-    ? [
-        { label: t('Mobile'), value: user.mobile },
-        {
-          label: t('Birthday'),
-          value: user.birthday,
-        },
-        {
-          label: t('Ethnicity'),
-          value: user.ethnicity,
-        },
-        {
-          label: t('Hometown'),
-          value: user.hometown,
-        },
-      ]
-    : []
-
-  const visibleProfileFields: ProfileFieldEntry[] = [
-    { label: t('Department'), value: user.department_name },
+  // Only map data and access policy here. semi-intl owns order and empty fields.
+  const profileFields: UserAvatarProfileField[] = [
+    { key: 'email', label: t('Email'), value: user.email },
+    { key: 'department', label: t('Department'), value: user.department_name },
+    { key: 'employeeNumber', label: t('Job Number'), value: user.job_number },
+    { key: 'jobTitle', label: t('Job Title'), value: user.job_title },
+    { key: 'jobLevel', label: t('Job Level'), value: user.job_level },
+    { key: 'hireDate', label: t('Join Date'), value: user.join_date },
     {
-      label: t('Job Level'),
-      value: user.job_level,
-    },
-    { label: t('Join Date'), value: user.join_date },
-    { label: t('Email'), value: user.email },
-    { label: t('Job Number'), value: user.job_number },
-    { label: t('Job Title'), value: user.job_title },
-    {
+      key: 'jobDescription',
       label: t('Job Description'),
       value: user.job_description,
     },
-    { label: t('Remark'), value: user.remark },
-    ...rootOnlyFields,
+    { key: 'remark', label: t('Remark'), value: user.remark },
+    {
+      key: 'phone',
+      label: t('Mobile'),
+      value: isRoot ? user.mobile : undefined,
+    },
+    {
+      key: 'birthday',
+      label: t('Birthday'),
+      value: isRoot ? user.birthday : undefined,
+    },
+    {
+      key: 'ethnicity',
+      label: t('Ethnicity'),
+      value: isRoot ? user.ethnicity : undefined,
+    },
+    {
+      key: 'hometown',
+      label: t('Hometown'),
+      value: isRoot ? user.hometown : undefined,
+    },
   ]
 
   return (
@@ -148,7 +147,7 @@ export function GatewayUserAvatar(props: GatewayUserAvatarProps) {
                   />
                 ),
               ],
-              fields: visibleProfileFields,
+              fields: profileFields,
             }
       }
       hoverClassName='gateway-user-hover-card'
