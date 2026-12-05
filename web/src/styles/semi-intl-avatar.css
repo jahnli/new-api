@@ -1,6 +1,5 @@
-/* Follow the application's selected theme, including portaled profile cards. */
+/* Host theme applies only to identities and 3D cards. Profile cards own their theme. */
 .si-identity,
-.si-hover-card,
 .si-card-3d {
   --si-text: var(--foreground);
   --si-muted: var(--muted-foreground);
@@ -8,17 +7,6 @@
   --si-border: var(--border);
   --si-hover: var(--accent);
   --si-accent: var(--primary);
-}
-
-.si-hover-card.gateway-user-hover-card {
-  --si-surface: var(--popover);
-  --si-text: var(--popover-foreground);
-  width: 20rem;
-  border-radius: var(--radius-lg);
-}
-
-.si-hover-positioner {
-  z-index: 50;
 }
 
 .si-card-3d.gateway-profile-lanyard::before {
