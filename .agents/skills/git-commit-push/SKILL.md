@@ -16,6 +16,6 @@ description: 用户要求提交或推送代码时，创建英文 Conventional Co
 
 ## 执行
 
-1.. 使用英文 Conventional Commit：`<type>[optional scope][!]: <description>`。标题描述用祈使语气、小写开头、不加句号；正文和页脚也用英文。破坏性变更使用 `breaking change` type。
+1. 使用英文 Conventional Commit：`<type>[optional scope][!]: <description>`。标题描述用祈使语气、小写开头、不加句号；正文和页脚也用英文。破坏性变更使用 `breaking change` type。
 2. 固定本次提交哈希，对两个目标分别使用显式 refspec 普通推送：`git push <remote> <commit>:refs/heads/<branch>`。两个远端接收同一次提交，不自动 force、amend、rebase 或回滚远端。
 3. 用 `git ls-remote` 查询每个实际 push URL 的目标分支，确认远端哈希等于本次提交；不能仅凭 tracking ref 或 “Everything up-to-date” 判定完成。最后报告提交哈希、英文标题、各远端及分支结果与剩余工作区改动，URL 中的凭据须脱敏。
