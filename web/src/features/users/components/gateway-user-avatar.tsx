@@ -153,14 +153,9 @@ export function GatewayUserAvatar(props: GatewayUserAvatarProps) {
       }
       hoverClassName='gateway-user-hover-card'
       onHoverOpen={props.onHoverOpen}
-      renderText={(text, field) => (
+      renderText={(text) => (
         <TextTooltip content={text} onlyWhenOverflow>
-          <span
-            className='block truncate'
-            data-table-text={field === 'userId' ? 'secondary' : undefined}
-          >
-            {text}
-          </span>
+          <span className='block truncate'>{text}</span>
         </TextTooltip>
       )}
     />
