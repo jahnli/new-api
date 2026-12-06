@@ -1,6 +1,0 @@
-interface:
-  display_name: "Git 提交与推送"
-  short_description: "按 Git 配置创建英文约定式提交，默认推送到 GitHub 和 GitLab 并核验结果"
-  default_prompt: "使用 $git-commit-push 提交本次改动，从 Git 配置读取目标信息，推送到 github 和 gitlab 并核验结果。"
-policy:
-  allow_implicit_invocation: true
