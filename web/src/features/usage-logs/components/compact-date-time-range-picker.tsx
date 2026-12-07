@@ -1,5 +1,5 @@
 import { CalendarDays } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -57,8 +57,10 @@ export function CompactDateTimeRangePicker({
 }: CompactDateTimeRangePickerProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const [draftStart, setDraftStart] = useState(toInputValue(start))
-  const [draftEnd, setDraftEnd] = useState(toInputValue(end))
+  const [startInvalid, setStartInvalid] = useState(false)
+  const [endInvalid, setEndInvalid] = useState(false)
+  const startInputRef = useRef<HTMLInputElement>(null)
+  const endInputRef = useRef<HTMLInputElement>(null)
 
   const label = useMemo(() => {
     if (!start && !end) return t('Date Range')
@@ -75,26 +77,29 @@ export function CompactDateTimeRangePicker({
     return label
   }, [start, end, label])
 
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (nextOpen) {
-      setDraftStart(toInputValue(start))
-      setDraftEnd(toInputValue(end))
-    }
-    setOpen(nextOpen)
-  }
-
   const applyDraft = () => {
+    const startInput = startInputRef.current
+    const endInput = endInputRef.current
+    if (!startInput || !endInput) return
+    const invalidStart = !startInput.validity.valid
+    const invalidEnd = !endInput.validity.valid
+    setStartInvalid(invalidStart)
+    setEndInvalid(invalidEnd)
+    if (invalidStart || invalidEnd) {
+      const invalidInput = invalidStart ? startInput : endInput
+      invalidInput.focus()
+      return
+    }
+
     onChange({
-      start: fromInputValue(draftStart),
-      end: fromInputValue(draftEnd),
+      start: fromInputValue(startInput.value),
+      end: fromInputValue(endInput.value),
     })
     setOpen(false)
   }
 
   const applyPreset = (kind: DateTimePresetKind) => {
     const range = getDateTimePresetRange(kind)
-    setDraftStart(toInputValue(range.start))
-    setDraftEnd(toInputValue(range.end))
     onChange(range, kind)
     setOpen(false)
   }
@@ -183,7 +188,16 @@ export function CompactDateTimeRangePicker({
   }
 
   return (
-    <Popover open={open} onOpenChange={handleOpenChange}>
+    <Popover
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (nextOpen) {
+          setStartInvalid(false)
+          setEndInvalid(false)
+        }
+        setOpen(nextOpen)
+      }}
+    >
       <PopoverTrigger
         render={
           <Button
@@ -215,11 +229,16 @@ export function CompactDateTimeRangePicker({
                 {t('Start Time')}
               </div>
               <Input
+                ref={startInputRef}
                 type='datetime-local'
                 step='1'
-                value={draftStart}
+                defaultValue={toInputValue(start)}
                 aria-label={t('Start Time')}
-                onChange={(e) => setDraftStart(e.target.value)}
+                aria-invalid={startInvalid}
+                onChange={(event) =>
+                  setStartInvalid(!event.currentTarget.validity.valid)
+                }
+                // Keep partial dates in the native editor until confirmation.
                 className='h-8 text-sm leading-5 tabular-nums'
               />
             </div>
@@ -231,11 +250,15 @@ export function CompactDateTimeRangePicker({
                 {t('End Time')}
               </div>
               <Input
+                ref={endInputRef}
                 type='datetime-local'
                 step='1'
-                value={draftEnd}
+                defaultValue={toInputValue(end)}
                 aria-label={t('End Time')}
-                onChange={(e) => setDraftEnd(e.target.value)}
+                aria-invalid={endInvalid}
+                onChange={(event) =>
+                  setEndInvalid(!event.currentTarget.validity.valid)
+                }
                 className='h-8 text-sm leading-5 tabular-nums'
               />
             </div>
@@ -244,7 +267,12 @@ export function CompactDateTimeRangePicker({
           {presetButtons}
 
           <div className='flex justify-end'>
-            <Button size='sm' className='h-8' onClick={applyDraft}>
+            <Button
+              type='button'
+              size='sm'
+              className='h-8'
+              onClick={applyDraft}
+            >
               {t('Confirm')}
             </Button>
           </div>

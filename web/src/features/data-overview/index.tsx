@@ -276,7 +276,7 @@ export function DataOverview() {
             start={dateRange.start}
             end={dateRange.end}
             onChange={setDateRange}
-            className='sm:w-max'
+            className='sm:w-80'
           />
           {selectedNode && (
             <div className='ml-auto flex items-center gap-2'>
