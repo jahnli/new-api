@@ -2,6 +2,14 @@
 
 DO NOT send optional commentary
 
+## 技能项目配置
+
+- 多个技能共用仓库根目录下的 `.agents/.env`，以技能名前缀区分变量（例如 `DEMO_DEPLOY_`）；参数格式由各技能的 `SKILL.md` 说明，不另建项目配置或凭据文件。
+- `1panel-deploy` 在本项目读取所选目标的 `ONEPANEL_DEPLOY_INTERNAL` / `ONEPANEL_DEPLOY_EXTERNAL`，dotenv 值为单引号包裹的 JSON 对象，包含 `baseUrl`、`apiKey`、`node`、`statusUrl`、`accessUrl`，解析后作为技能中的 `targets.internal` / `targets.external`；此约定替代独立 JSON 文件格式。地址均为完整 URL，无需 `host` 或占位符。
+- 仅按需读取当前技能的变量，按 dotenv 数据解析，禁用变量插值，不通过 `source`、`eval` 或 PowerShell 执行文件，不把全部变量注入子进程。相对路径均以调用时仓库根目录解析。
+- `.agents/.env` 必须未被 Git 跟踪且被忽略；不得输出完整内容或秘密值，含密码的连接 URL 也属于秘密。
+- 配置只提供参数，不授予提交、推送或部署权限。用户本次明确参数优先；缺少必需参数时集中说明，不从其他项目或已删除的历史配置推断。
+
 ## 概述
 
 这是一个基于 Go 构建的 AI API 网关/代理。它将 40 多个上游 AI 提供商（OpenAI、Claude、Gemini、Azure、AWS Bedrock 等）聚合在统一的 API 之后，并提供用户管理、计费、速率限制和管理后台。
