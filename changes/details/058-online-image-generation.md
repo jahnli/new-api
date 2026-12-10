@@ -1,6 +1,6 @@
 # 在线生图与图片审计
 
-**日期**: 2026-11-15
+**日期**: 2026-12-10
 
 ## 生成与编辑
 
@@ -11,6 +11,13 @@
 - 多图并发发送单图请求，每个请求按 `n: 1` 构建，逐张更新预览、成功或失败占位；结果按原始序号排列，重试沿用原位。单图耗时不含保存，批次耗时取最长请求。
 - 成功结果立即展示，历史保存串行排队；保存失败保留结果并提示，生成完成后仍等待保存队列。生成中可停止，保存中显示独立状态，忙碌期间禁用配置及重置。
 - 页面仅提供参考图编辑，不提供蒙版或标注图层入口及载荷；该界面边界不代表删除原生 API 的相关协议能力。
+
+## 图片预览
+
+- 在线生图结果与图片审计共用预览组件，直接根据原图固有宽高设置显示尺寸，取消先适应窗口再用 CSS `scale()` 二次缩放；全屏弹层移除居中平移和缩放动画。
+- 默认适应可用窗口且不主动放大小图，窗口尺寸变化时自动重新适配；百分比显示相对原图的真实比例，点击比例按钮切换到 100% 原始尺寸。
+- 支持按钮及滚轮缩放，最大为原图的 300%，最小为 10% 或更小的整图适配比例；放大超出窗口后可拖动或通过滚动条查看局部。旋转时按实际方向计算显示范围，切换图片或重置时恢复整图适配并清除旋转。
+- 比例数字随界面语言格式化，“查看原始尺寸”提示覆盖全部七种语言。整图缩小到窗口时仍会减少可见细节，100% 用于查看原始尺寸下的文字和局部。
 
 ## 保存与审计
 
@@ -25,8 +32,16 @@
 
 - `controller/playground.go`、`router/relay-router.go`：图片中继入口。
 - `web/src/features/image-studio/`：模型参数、请求与流解析、并发生成、结果和历史。
+- `web/src/components/image-preview-dialog/image-preview-dialog.tsx`、`web/src/i18n/locales/{en,zh,zh-TW,fr,ja,ru,vi}.json`：生图与审计共用的原图缩放、拖动和多语言提示。
 - `relay/helper/valid_request.go`、`relay/channel/openai/adaptor.go`、`relaykit/dto/openai_image.go`：帧参数及 multipart 协议校验/转发，保留可选字段显式值。
 - `model/image_studio.go`、`controller/image_studio_storage.go`、`controller/image_studio_relay_hook.go`、`relay/image_studio_hook.go`：记录、存储、隐藏与自动归档。
 - `setting/system_setting/audit_setting.go`、`web/src/features/security-audit/`：配置和审计。
 
 原记录未完成真实生图联调、S3 行为及三库实库验证；这里记录代码行为和限制，不据此宣称提供商能力已联调通过。
+
+## 本次预览改动的基线与验证
+
+- 已集成上游基线为 `6e40d9a639ff048ac4e0ac6634b724a8c16215cb`，其中没有该在线生图功能及共享预览组件；本次行为合并到现有本地定制条目 #058。
+- 在 `web/` 执行 `node node_modules/@typescript/native-preview/bin/tsgo -b`，类型检查通过；项目的 `bun run typecheck` 因当前 Bun 缺少 `check` 命令未能执行，使用上述编译器完成检查。
+- 在 `web/` 执行 `node node_modules/oxlint/bin/oxlint -c .oxlintrc.json src/components/image-preview-dialog/image-preview-dialog.tsx`，检查通过；`bun x oxfmt --check src/components/image-preview-dialog/image-preview-dialog.tsx` 格式检查通过，七种语言文件的格式检查也通过。
+- `bun run i18n:sync` 完成，新增提示在全部七种语言中均有对应翻译；`bun run build` 生产构建通过。未运行测试，浏览器实际显示效果尚未核验。

@@ -8617,6 +8617,7 @@
     "View notification records and templates within the account's scope.": "アカウントの権限範囲内で通知履歴とテンプレートを閲覧します。",
     "View notification records, drafts, and templates within the account's scope.": "アカウントの権限範囲内で通知履歴、下書き、テンプレートを閲覧します。",
     "View notifications": "通知を閲覧",
+    "View original size": "元のサイズで表示",
     "View other accounts' audit logs": "他のアカウントの監査ログを表示",
     "View Passkey, two-factor, and sign-in binding status.": "Passkey、2要素認証、ログイン連携の状態を表示します。",
     "View performance, system tasks, and system information.": "パフォーマンス、システムタスク、システム情報を表示します。",
