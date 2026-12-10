@@ -17,16 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import {
-  Calendar03Icon,
-  Login03Icon,
-  UserAdd01Icon,
-} from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/react'
+  UserActivityTime,
+  UserEmploymentOverview,
+} from '@semi-intl/avatar/user-cells'
 import type { ColumnDef } from '@tanstack/react-table'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { ActivityTimeCell } from '@/components/activity-time-cell'
 import {
   BadgeCell,
   DataTableColumnHeader,
@@ -36,7 +33,7 @@ import { GroupBadge } from '@/components/group-badge'
 import { LongText } from '@/components/long-text'
 import { StatusBadge } from '@/components/status-badge'
 import { TableId } from '@/components/table-id'
-import { Badge } from '@/components/ui/badge'
+import { TextTooltip } from '@/components/text-tooltip'
 import { Progress } from '@/components/ui/progress'
 import {
   Tooltip,
@@ -46,8 +43,9 @@ import {
 import { ModelBadge } from '@/features/usage-logs/components/model-badge'
 import { useDemoMode } from '@/hooks/use-demo-mode'
 import { useExternalMode } from '@/hooks/use-external-mode'
+import { toIntlLocale } from '@/i18n/languages'
 import { formatQuotaWithCurrency } from '@/lib/currency'
-import { formatQuota } from '@/lib/format'
+import { formatQuota, formatTimestampToDate } from '@/lib/format'
 import { ROLE, getRoleLabelKey } from '@/lib/roles'
 import { formatDate } from '@/lib/time'
 import { calculateUnitPricePer100MTokens } from '@/lib/unit-price'
@@ -367,63 +365,21 @@ export function userModelColumn<T extends UserColumnRow>(
 }
 
 export function userEmploymentOverviewColumn<T extends UserColumnRow>(
-  t: (key: string) => string
+  t: (key: string) => string,
+  locale?: string
 ): ColumnDef<T> {
   return {
     id: 'employment_overview',
     header: t('Employment Overview'),
-    cell: ({ row }) => {
-      const department = row.original.department_name
-      const jobLevel = row.original.job_level
-      const joinDate = row.original.join_date
-
-      return (
-        <div
-          data-table-text='secondary'
-          className='max-w-[280px] space-y-1.5 overflow-hidden font-normal'
-        >
-          <div className='w-full min-w-0 overflow-hidden'>
-            <span className='sr-only'>{t('Department')}:</span>
-            {department ? (
-              <LongText className='text-foreground w-full min-w-0 !text-[14px] font-normal'>
-                {department}
-              </LongText>
-            ) : (
-              <span className='text-muted-foreground text-sm'>-</span>
-            )}
-          </div>
-          {jobLevel || joinDate ? (
-            <div className='flex w-full min-w-0 items-center gap-1.5 overflow-hidden'>
-              <div className='w-[88px] shrink-0 overflow-hidden'>
-                {jobLevel ? (
-                  <Badge variant='secondary' className='max-w-full font-normal'>
-                    <span className='sr-only'>{t('Job Level')}:</span>
-                    <span className='truncate !text-[13px]'>{jobLevel}</span>
-                  </Badge>
-                ) : null}
-              </div>
-              {joinDate ? (
-                <Badge
-                  variant='outline'
-                  className='text-muted-foreground min-w-0 font-normal'
-                >
-                  <HugeiconsIcon
-                    icon={Calendar03Icon}
-                    size={13}
-                    strokeWidth={1.8}
-                    aria-hidden='true'
-                  />
-                  <span className='sr-only'>{t('Join Date')}:</span>
-                  <span className='truncate !text-[13px] tabular-nums'>
-                    {joinDate}
-                  </span>
-                </Badge>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-      )
-    },
+    cell: ({ row }) => (
+      <UserEmploymentOverview
+        department={row.original.department_name}
+        jobLevel={row.original.job_level}
+        hireDate={row.original.join_date}
+        departmentText={LongText}
+        locale={locale}
+      />
+    ),
     size: 220,
     meta: {
       mobileHidden: true,
@@ -432,35 +388,19 @@ export function userEmploymentOverviewColumn<T extends UserColumnRow>(
 }
 
 export function userActivityTimeColumn<T extends UserColumnRow>(
-  t: (key: string) => string
+  t: (key: string) => string,
+  locale?: string
 ): ColumnDef<T> {
   return {
     accessorKey: 'created_at',
     header: t('Time'),
     cell: ({ row }) => (
-      <ActivityTimeCell
-        createdAt={row.original.created_at ?? 0}
-        lastAt={row.original.last_login_at ?? 0}
-        lastLabel={t('Last Login')}
-        createdLabelIcon={
-          <HugeiconsIcon
-            icon={UserAdd01Icon}
-            size={16}
-            strokeWidth={1.8}
-            aria-hidden='true'
-          />
-        }
-        lastLabelIcon={
-          <HugeiconsIcon
-            icon={Login03Icon}
-            size={16}
-            strokeWidth={1.8}
-            aria-hidden='true'
-          />
-        }
-        format='absolute'
-        order='last-first'
-        textClassName='!text-[14px]'
+      <UserActivityTime
+        lastLoginAt={row.original.last_login_at}
+        createdAt={row.original.created_at}
+        locale={locale}
+        formatTimestamp={formatTimestampToDate}
+        labelTooltip={TextTooltip}
       />
     ),
     size: 260,
@@ -610,7 +550,8 @@ function matchesSelectedFilterValues(
 export function useSharedUserColumns<T extends UserColumnRow>(
   opts: SharedUserColumnsOptions
 ): ColumnDef<T>[] {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const demoMode = useDemoMode()
   const externalMode = useExternalMode()
 
@@ -629,10 +570,10 @@ export function useSharedUserColumns<T extends UserColumnRow>(
     ]
 
     if (!externalMode) {
-      columns.push(userEmploymentOverviewColumn<T>(t))
+      columns.push(userEmploymentOverviewColumn<T>(t, locale))
     }
 
-    columns.push(userActivityTimeColumn<T>(t))
+    columns.push(userActivityTimeColumn<T>(t, locale))
     columns.push(userModelColumn<T>(t, { accessor: opts.modelAccessor }))
     columns.push({
       ...userRoleColumn<T>(t, externalMode),
@@ -659,6 +600,7 @@ export function useSharedUserColumns<T extends UserColumnRow>(
     return columns
   }, [
     t,
+    locale,
     demoMode,
     externalMode,
     opts.costAccessor,
