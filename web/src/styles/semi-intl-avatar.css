@@ -1,5 +1,7 @@
-/* Host theme applies only to identities and 3D cards. Profile cards own their theme. */
+/* Match inline cells and the lanyard to the selected application theme. */
 .si-identity,
+.si-employment,
+.si-activity-time,
 .si-card-3d {
   --si-text: var(--foreground);
   --si-muted: var(--muted-foreground);
