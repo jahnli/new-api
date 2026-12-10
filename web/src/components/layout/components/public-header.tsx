@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { ArrowUpRight01Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -261,6 +263,13 @@ export function PublicHeader(props: PublicHeaderProps) {
                         )}
                       >
                         {t(link.title)}
+                        {link.showExternalIcon && (
+                          <HugeiconsIcon
+                            icon={ArrowUpRight01Icon}
+                            className='ms-1 inline-block size-3 align-middle opacity-60'
+                            aria-hidden='true'
+                          />
+                        )}
                       </a>
                     </TextTooltip>
                   )
@@ -396,6 +405,13 @@ export function PublicHeader(props: PublicHeaderProps) {
                     style={transitionStyle}
                   >
                     {t(link.title)}
+                    {link.showExternalIcon && (
+                      <HugeiconsIcon
+                        icon={ArrowUpRight01Icon}
+                        className='size-3 shrink-0 opacity-60'
+                        aria-hidden='true'
+                      />
+                    )}
                   </a>
                 )
               }

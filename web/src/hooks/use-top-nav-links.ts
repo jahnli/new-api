@@ -11,6 +11,7 @@ export type TopNavLink = {
   disabled?: boolean
   requiresAuth?: boolean
   external?: boolean
+  showExternalIcon?: boolean
 }
 
 /**
@@ -76,6 +77,13 @@ export function useTopNavLinks(): TopNavLink[] {
       links.push({ title: t('Docs'), href: '/docs' })
     }
   }
+
+  links.push({
+    title: t('AI Asset Platform'),
+    href: 'https://ai-asset.semi-tech.com/',
+    external: true,
+    showExternalIcon: true,
+  })
 
   return links
 }
