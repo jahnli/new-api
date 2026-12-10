@@ -78,12 +78,14 @@ export function useTopNavLinks(): TopNavLink[] {
     }
   }
 
-  links.push({
-    title: t('AI Asset Platform'),
-    href: 'https://ai-asset.semi-tech.com/',
-    external: true,
-    showExternalIcon: true,
-  })
+  if (status?.external_mode_enabled === false) {
+    links.push({
+      title: t('AI Asset Platform'),
+      href: 'https://ai-asset.semi-tech.com/',
+      external: true,
+      showExternalIcon: true,
+    })
+  }
 
   return links
 }
