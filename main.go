@@ -54,12 +54,16 @@ func main() {
 		os.Exit(jsplugin.RunCLI(os.Args[2:], os.Stdout, os.Stderr))
 	}
 	startTime := time.Now()
+	var timing common.StartupTimer
+	defer timing.End()
 	kitutil.SetLogging(common.SysLog, func(message string) {
 		logger.LogError(nil, message)
 	})
 	kitutil.SetSystemErrorLogging(common.SysError)
 
+	timing.Start("资源初始化")
 	err := InitResources()
+	timing.End()
 	if err != nil {
 		common.FatalLog(common.LogText("failed to initialize resources: %s", err.Error()))
 		return
@@ -91,6 +95,7 @@ func main() {
 		common.MemoryCacheEnabled = true
 	}
 	if common.MemoryCacheEnabled {
+		timing.Start("渠道缓存初始化")
 		common.SysLog(common.LogText("memory cache enabled"))
 		common.SysLog(common.LogText("sync frequency: %d seconds", common.SyncFrequency))
 
@@ -111,15 +116,19 @@ func main() {
 
 		go model.SyncChannelCache(common.SyncFrequency)
 	}
+	timing.Start("WebSocket 订阅初始化")
 	wsmanager.StartSubscriber(context.Background())
 
 	// Warm pricing after channel cache initialization so Advanced Custom
 	// endpoint inference can read cached route settings on first request.
+	timing.Start("价格缓存预加载")
 	model.GetPricing()
 
 	// The first plugin sync finishes before the server accepts requests, so no
 	// request runs without the uploaded plugins.
+	timing.Start("任务插件首次同步")
 	controller.SyncTaskPluginsOnce()
+	timing.Start("后台服务启动")
 
 	// Every node reloads a topic within seconds of a write to it on any node.
 	// The periodic reloads below stay for writes that do not bump a topic.
@@ -214,12 +223,14 @@ func main() {
 		common.SysLog(common.LogText("pprof enabled"))
 	}
 
+	timing.Start("性能分析初始化")
 	err = common.StartPyroScope()
 	if err != nil {
 		common.SysError(common.LogText("start pyroscope error : %v", err))
 	}
 
 	// Initialize HTTP server
+	timing.Start("HTTP 中间件与页面资源初始化")
 	server := gin.New()
 	if err := middleware.ConfigureTrustedProxies(server); err != nil {
 		common.FatalLog(common.LogText("failed to configure trusted proxies: %s", err.Error()))
@@ -236,6 +247,7 @@ func main() {
 	InjectGoogleAnalytics()
 
 	// 设置路由
+	timing.Start("HTTP 路由初始化")
 	router.SetRouter(server, router.WebAssets{
 		BuildFS:   buildFS,
 		IndexPage: indexPage,
@@ -249,6 +261,8 @@ func main() {
 		Addr:    net.JoinHostPort(host, port),
 		Handler: server,
 	}
+	timing.End()
+	common.SysLog(common.LogText("[启动] HTTP 初始化完成，启动累计耗时 %s；即将启动监听", time.Since(startTime)))
 
 	go func() {
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -323,6 +337,8 @@ func InjectGoogleAnalytics() {
 }
 
 func InitResources() error {
+	var timing common.StartupTimer
+	defer timing.End()
 	// Initialize resources here if needed
 	// This is a placeholder function for future resource initialization
 	err := godotenv.Load(".env")
@@ -341,18 +357,22 @@ func InitResources() error {
 	logger.SetupLogger()
 
 	// Initialize model settings
+	timing.Start("模型设置与 HTTP 客户端初始化")
 	ratio_setting.InitRatioSettings()
 
 	service.InitHttpClient()
 
 	// Initialize SQL Database
+	timing.Start("主数据库初始化")
 	err = model.InitDB()
 	if err != nil {
 		common.FatalLog(common.LogText("failed to initialize database: %s", err.Error()))
 		return err
 	}
 	// Before the loads below: a write made while they run is reloaded later.
+	timing.Start("同步版本读取")
 	service.ReadStartupSyncRevisions()
+	timing.Start("授权策略初始化")
 	if err = authz.Init(model.DB); err != nil {
 		common.FatalLog(common.LogText("failed to initialize authorization: %s", err.Error()))
 		return err
@@ -362,47 +382,57 @@ func InitResources() error {
 		model.BumpSyncTopic(model.SyncTopicAuthz)
 	}
 	if common.PasswordLoginEncryptionEnabled {
+		timing.Start("密码加密初始化")
 		if err = model.InitPasswordEncryption(); err != nil {
 			common.FatalLog(common.LogText("failed to initialize password encryption: %s", err.Error()))
 			return err
 		}
 	}
 
+	timing.Start("系统安装状态检查")
 	model.CheckSetup()
 
 	// Initialize options, should after model.InitDB()
 	if common.IsMasterNode {
+		timing.Start("旧版前端配置迁移")
 		if err := model.MigrateRetiredFrontendOptions(); err != nil {
 			common.SysError(common.LogText("failed to migrate retired frontend options: %s", err.Error()))
 		}
+		timing.Start("敏感词配置迁移")
 		if err := model.MigrateSensitiveWords(); err != nil {
 			common.SysError(common.LogText("failed to migrate sensitive words: %s", err.Error()))
 			return err
 		}
 	}
+	timing.Start("系统配置加载")
 	model.InitOptionMap()
 
 	// 清理旧的磁盘缓存文件
+	timing.Start("旧磁盘缓存清理")
 	common.CleanupOldCacheFiles()
 
 	// Initialize SQL Database
+	timing.Start("日志数据库初始化")
 	err = model.InitLogDB()
 	if err != nil {
 		return err
 	}
 
 	// Initialize Redis
+	timing.Start("Redis 初始化")
 	err = common.InitRedisClient()
 	if err != nil {
 		return err
 	}
 
+	timing.Start("系统监控初始化")
 	perfmetrics.Init()
 
 	// 启动系统监控
 	common.StartSystemMonitor()
 
 	// Initialize i18n
+	timing.Start("国际化资源初始化")
 	err = i18n.Init()
 	if err != nil {
 		common.SysError(common.LogText("failed to initialize i18n: %s", err.Error()))
@@ -414,6 +444,7 @@ func InitResources() error {
 	i18n.SetUserLangLoader(model.GetUserLanguage)
 
 	// Load custom OAuth providers from database
+	timing.Start("自定义 OAuth 提供商加载")
 	err = oauth.LoadCustomProviders()
 	if err != nil {
 		common.SysError(common.LogText("failed to load custom OAuth providers: %s", err.Error()))
@@ -422,6 +453,7 @@ func InitResources() error {
 		service.SyncTopicLoadFailed(model.SyncTopicOAuthProviders, err)
 	}
 
+	timing.Start("认证临时数据清理任务启动")
 	service.StartAuthArtifactCleanup()
 
 	return nil

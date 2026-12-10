@@ -21,6 +21,8 @@ import { memo, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
+import { LinkifiedText } from '@/components/linkified-text'
+import { TextTooltip } from '@/components/text-tooltip'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { DEMO_MODE_MASK } from '@/lib/demo-mode'
@@ -349,9 +351,18 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
         {(showDescription || tags.length > 0) && (
           <div className='flex min-w-0 flex-col gap-1.5'>
             {showDescription && (
-              <p className='text-muted-foreground line-clamp-2 text-[13px] leading-5 break-words'>
-                {description}
-              </p>
+              <TextTooltip
+                content={
+                  <span className='min-w-0'>
+                    <LinkifiedText>{description}</LinkifiedText>
+                  </span>
+                }
+                onlyWhenOverflow
+              >
+                <p className='text-muted-foreground line-clamp-2 text-justify text-[12px] leading-5 break-words whitespace-pre-line'>
+                  <LinkifiedText>{description}</LinkifiedText>
+                </p>
+              </TextTooltip>
             )}
             {tags.length > 0 && (
               <div

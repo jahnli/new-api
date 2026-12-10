@@ -1,6 +1,6 @@
 # 模型广场、分组定价与推荐
 
-**日期**: 2026-10-19
+**日期**: 2026-12-05
 
 ## 分组价格
 
@@ -23,11 +23,20 @@
 - 横滑区自动循环漂移，卡片视口悬停、聚焦或拖拽时暂停，交互结束恢复；箭头点击先暂停再翻页，模型不足一屏不自动滚动。减少动态效果时仅保留手动操作，推荐装饰同样遵循该偏好。
 - 卡片隐藏空描述，保留真实分时说明；价格网格保留空列且不自动下推。局部浅/深配色、推荐微光和场景标记独立于全局主题，演示模式遮罩价格。
 
+## 描述与链接
+
+- 模型卡片描述使用 12px 字号、两端对齐，保留输入中的换行；最多显示两行，超出时省略，仅在溢出时悬浮展示全文。截断由实际排版决定，不按固定字数限制。
+- 模型详情保留描述换行并显示完整内容；没有模型描述时沿用供应商描述回退。
+- 卡片、详情和悬浮说明复用 `LinkifiedText`，将有效 HTTP/HTTPS 网址转为可点击链接；链接继承所在文字颜色且不显示下划线，长网址可逐字符换行，在新标签页打开并设置 `noopener noreferrer`。
+- 描述仍按纯文本展示，不解析 Markdown 或 HTML；链接识别排除句末标点和未配对的闭括号。悬浮全文继续复用 `TextTooltip` 的溢出检测和交互。
+
 ## 主要入口
 
 - `setting/ratio_setting/group_ratio.go`、`relay/helper/price.go`、`model/pricing.go`：供应商倍率与计费解析。
 - `common/aes_gcm.go`、`controller/pricing.go`、`controller/ratio_sync.go`、`web/src/features/pricing/lib/pricing-encryption.ts`：加密和同步。
 - `setting/model_square.go`、`model/model_square.go`、`controller/model_square.go`：推荐校验、持久化与可见性。
 - `web/src/features/model-square-settings/`、`web/src/features/pricing/`、`web/src/styles/model-card.css`：管理、展示与横滑交互。
+- `web/src/features/pricing/components/model-card.tsx`、`web/src/features/pricing/components/model-details.tsx`：描述截断、换行和链接展示。
+- `web/src/components/linkified-text.tsx`、`web/src/components/text-tooltip.tsx`：纯文本网址识别与悬浮全文；现有 `RichContent` / `Markdown` 会解析整段富文本，无法保持此处的纯文本语义，因此链接识别单独复用。
 
 原记录仅有 SQLite 3.50.4 的部分持久化验证，MySQL/PostgreSQL 矩阵及部署联调未完成；本次不据此声明三库或页面运行验证通过。

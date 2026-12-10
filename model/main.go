@@ -184,6 +184,9 @@ func chooseDB(envName string, isLog bool) (*gorm.DB, common.DatabaseType, error)
 }
 
 func InitDB() (err error) {
+	var timing common.StartupTimer
+	defer timing.End()
+	timing.Start("主数据库连接")
 	db, dbType, err := chooseDB("SQL_DSN", false)
 	if err == nil {
 		common.SetMainDatabaseType(dbType)
@@ -197,13 +200,16 @@ func InitDB() (err error) {
 		DB = db
 		// MySQL charset/collation startup check: ensure Chinese-capable charset
 		if common.UsingMainDatabase(common.DatabaseTypeMySQL) {
+			timing.Start("主数据库字符集检查")
 			if err := checkMySQLChineseSupport(DB); err != nil {
 				panic(err)
 			}
 		}
+		timing.Start("用户额度字段类型检查")
 		if err := ensureUserQuotaColumns(DB, common.MainDatabaseType()); err != nil {
 			return err
 		}
+		timing.Start("主数据库连接池配置")
 		sqlDB, err := DB.DB()
 		if err != nil {
 			return err
@@ -213,6 +219,7 @@ func InitDB() (err error) {
 		sqlDB.SetConnMaxLifetime(time.Second * time.Duration(common.GetEnvOrDefault("SQL_MAX_LIFETIME", 60)))
 
 		if !common.IsMasterNode {
+			timing.Start("主数据库旧访问令牌停用时间初始化")
 			// Only the master node migrates. A node that cannot read the deadline
 			// keeps rejecting legacy access tokens instead of refusing to start.
 			if err := EnsureLegacyAccessTokenRetireAt(common.GetTimestamp()); err != nil {
@@ -224,9 +231,12 @@ func InitDB() (err error) {
 		if common.UsingMainDatabase(common.DatabaseTypeMySQL) {
 			//_, _ = sqlDB.Exec("ALTER TABLE channels MODIFY model_mapping TEXT;") // TODO: delete this line when most users have upgraded
 		}
+		migrationStarted := time.Now()
+		timing.Start("主数据库迁移")
 		common.SysLog(common.LogText("database migration started"))
 		err = migrateDB()
 		if err == nil {
+			common.SysLog(common.LogText("数据库迁移完成，耗时 %s", time.Since(migrationStarted)))
 			common.RegisterSMTPAuditRecorder(RecordSMTPAudit)
 		}
 		return err
@@ -237,15 +247,19 @@ func InitDB() (err error) {
 }
 
 func InitLogDB() (err error) {
+	var timing common.StartupTimer
+	defer timing.End()
 	if os.Getenv("LOG_SQL_DSN") == "" {
 		LOG_DB = DB
 		common.SetLogDatabaseType(common.MainDatabaseType())
 		initCol()
 		if common.IsMasterNode {
+			timing.Start("共用主数据库的审计日志迁移")
 			return MigrateAuditLogs()
 		}
 		return
 	}
+	timing.Start("日志数据库连接")
 	db, dbType, err := chooseDB("LOG_SQL_DSN", true)
 	if err == nil {
 		common.SetLogDatabaseType(dbType)
@@ -256,10 +270,12 @@ func InitLogDB() (err error) {
 		LOG_DB = db
 		// If log DB is MySQL, also ensure Chinese-capable charset
 		if common.UsingLogDatabase(common.DatabaseTypeMySQL) {
+			timing.Start("日志数据库字符集检查")
 			if err := checkMySQLChineseSupport(LOG_DB); err != nil {
 				panic(err)
 			}
 		}
+		timing.Start("日志数据库连接池配置")
 		sqlDB, err := LOG_DB.DB()
 		if err != nil {
 			return err
@@ -272,6 +288,7 @@ func InitLogDB() (err error) {
 			return nil
 		}
 		common.SysLog(common.LogText("database migration started"))
+		timing.Start("日志数据库迁移")
 		err = migrateLOGDB()
 		return err
 	} else {
@@ -293,10 +310,15 @@ func ensureUserQuotaColumns(db *gorm.DB, dbType common.DatabaseType) error {
 	if db == nil || dbType == common.DatabaseTypeSQLite {
 		return nil
 	}
+	var timing common.StartupTimer
+	defer timing.End()
+	timing.Start("用户表存在性检查")
 	if !db.Migrator().HasTable(&User{}) {
 		return nil
 	}
+	timing.Start("用户表字段信息查询")
 	columnTypes, err := db.Migrator().ColumnTypes(&User{})
+	timing.End()
 	if err != nil {
 		return fmt.Errorf("failed to inspect users schema: %w", err)
 	}
@@ -327,25 +349,34 @@ func is64BitIntegerType(dbType common.DatabaseType, dataType string) bool {
 }
 
 func migrateDB() error {
+	var timing common.StartupTimer
+	defer timing.End()
+	timing.Start("令牌密钥唯一约束迁移")
 	if err := migrateTokenKeyUniqueness(DB); err != nil {
 		return err
 	}
+	timing.Start("废弃用户字段迁移")
 	if err := migrateRetiredUserColumns(DB, common.MainDatabaseType()); err != nil {
 		return err
 	}
+	timing.Start("预填分组唯一约束迁移")
 	if err := migratePrefillGroupUniqueness(DB); err != nil {
 		return err
 	}
 	// Migrate price_amount column from float/double to decimal for existing tables
+	timing.Start("订阅套餐价格字段迁移")
 	migrateSubscriptionPlanPriceAmount()
 	// Migrate model_limits column from varchar to text for existing tables
+	timing.Start("令牌模型限制字段迁移")
 	if err := migrateTokenModelLimitsToText(); err != nil {
 		return err
 	}
+	timing.Start("系统配置主键迁移")
 	if err := migrateOptionPrimaryKey(DB); err != nil {
 		common.SysError(common.LogText("failed to migrate options primary key: %s", err.Error()))
 	}
 
+	timing.Start("废弃兑换码表清理")
 	if DB.Migrator().HasTable("redemptions") {
 		if err := DB.Migrator().DropTable("redemptions"); err != nil {
 			common.SysError("failed to drop redemptions table: " + err.Error())
@@ -354,6 +385,7 @@ func migrateDB() error {
 		}
 	}
 
+	timing.Start("主数据库表结构自动迁移")
 	err := DB.AutoMigrate(
 		&Channel{},
 		&Token{},
@@ -400,6 +432,7 @@ func migrateDB() error {
 	if err != nil {
 		return err
 	}
+	timing.Start("用户结算模式修正")
 	if err := DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Unscoped().Model(&User{}).
 			Where("customer_type IN ? OR customer_type IS NULL", []string{"", CustomerTypeUnset, CustomerTypeTrial}).
@@ -414,12 +447,15 @@ func migrateDB() error {
 	}); err != nil {
 		return fmt.Errorf("normalize user settlement modes: %w", err)
 	}
+	timing.Start("用户认证版本初始化")
 	if err := InitializeUserAuthVersions(); err != nil {
 		return err
 	}
+	timing.Start("旧访问令牌停用时间迁移")
 	if err := EnsureLegacyAccessTokenRetireAt(common.GetTimestamp()); err != nil {
 		return fmt.Errorf("initialize legacy access token deadline: %w", err)
 	}
+	timing.Start("订阅套餐表结构迁移")
 	if common.UsingMainDatabase(common.DatabaseTypeSQLite) {
 		if err := ensureSubscriptionPlanTableSQLite(); err != nil {
 			return err
@@ -433,9 +469,13 @@ func migrateDB() error {
 }
 
 func migrateLOGDB() error {
+	var timing common.StartupTimer
+	defer timing.End()
+	timing.Start("审计日志迁移")
 	if err := MigrateAuditLogs(); err != nil {
 		return err
 	}
+	timing.Start("日志表结构迁移")
 	if common.UsingLogDatabase(common.DatabaseTypeClickHouse) {
 		return migrateClickHouseLogDB()
 	}

@@ -1,7 +1,7 @@
 import {
   UserAvatar,
-  type UserAvatarProfileRole,
   type UserAvatarProps,
+  type UserAvatarProfileRole,
 } from '@semi-intl/avatar/avatar'
 import { useTranslation } from 'react-i18next'
 
@@ -15,7 +15,7 @@ import type { UserProfile } from '../types'
 
 interface GatewayUserAvatarProps extends Omit<
   UserAvatarProps,
-  'user' | 'profile' | 'locale' | 'renderText' | 'preview'
+  'user' | 'profile' | 'renderText' | 'locale'
 > {
   user: UserProfile
   hoverCard?: boolean
@@ -28,36 +28,46 @@ const profileRoles: Partial<Record<number, UserAvatarProfileRole>> = {
   [USER_ROLE.ROOT]: 'root',
 }
 
-export function GatewayUserAvatar({
-  user,
-  hoverCard,
-  ...avatarProps
-}: GatewayUserAvatarProps) {
+export function GatewayUserAvatar(props: GatewayUserAvatarProps) {
   const { i18n } = useTranslation()
   const externalMode = useExternalMode()
-  const isRoot = useAuthStore((s) => s.auth.user?.role) === USER_ROLE.ROOT
-  const name = user.display_name || user.username
+  const user = props.user
+  const primaryName = user.display_name || user.username
   const role =
     externalMode && user.role === USER_ROLE.BU_BP
       ? 'sales'
       : profileRoles[user.role]
-  const identity = { name, userId: user.username, avatarUrl: user.avatar_url }
+  const isRoot = useAuthStore((s) => s.auth.user?.role) === USER_ROLE.ROOT
 
   return (
     <UserAvatar
-      {...avatarProps}
-      user={identity}
+      user={{
+        name: primaryName,
+        userId: user.username,
+        avatarUrl: user.avatar_url,
+      }}
       locale={toIntlLocale(i18n.resolvedLanguage || i18n.language)}
+      size={props.size}
+      className={props.className}
+      style={props.style}
+      nameClassName={props.nameClassName}
+      userIdClassName={props.userIdClassName}
+      avatarClassName={props.avatarClassName}
+      href={props.href}
+      target={props.target}
+      preview={props.preview}
       profile={
-        hoverCard === false
+        props.hoverCard === false
           ? undefined
           : {
-              ...identity,
               backgroundUrl: user.background_image,
+              avatarUrl: user.avatar_url,
+              name: primaryName,
+              userId: user.username,
               description: user.description,
               company: user.company,
               gender: user.gender,
-              roles: role ? [role] : undefined,
+              roles: role ? [role] : [],
               department: user.department_name,
               jobLevel: user.job_level,
               hireDate: user.join_date,
@@ -66,14 +76,14 @@ export function GatewayUserAvatar({
               jobTitle: user.job_title,
               jobDescription: user.job_description,
               remark: user.remark,
-              ...(isRoot && {
-                phone: user.mobile,
-                birthday: user.birthday,
-                ethnicity: user.ethnicity,
-                hometown: user.hometown,
-              }),
+              // Access policy remains with the application; presentation belongs to semi-intl.
+              phone: isRoot ? user.mobile : undefined,
+              birthday: isRoot ? user.birthday : undefined,
+              ethnicity: isRoot ? user.ethnicity : undefined,
+              hometown: isRoot ? user.hometown : undefined,
             }
       }
+      onHoverOpen={props.onHoverOpen}
       renderText={(text) => (
         <TextTooltip content={text} onlyWhenOverflow>
           <span className='block truncate'>{text}</span>

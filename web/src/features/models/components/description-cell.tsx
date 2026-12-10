@@ -1,3 +1,5 @@
+import { LinkifiedText } from '@/components/linkified-text'
+import { TextTooltip } from '@/components/text-tooltip'
 import { Button } from '@/components/ui/button'
 
 import { useModels } from './models-provider'
@@ -13,7 +15,7 @@ export function DescriptionCell({
 }: DescriptionCellProps) {
   const { setOpen, setDescriptionData } = useModels()
 
-  if (!description) {
+  if (!description.trim()) {
     return <span className='text-muted-foreground text-xs'>-</span>
   }
 
@@ -23,14 +25,23 @@ export function DescriptionCell({
   }
 
   return (
-    <div className='max-w-[150px]'>
-      <Button
-        variant='link'
-        onClick={handleClick}
-        className='text-muted-foreground hover:text-foreground block h-auto w-full cursor-pointer overflow-hidden p-0 text-left text-sm text-ellipsis whitespace-nowrap no-underline'
+    <div className='max-w-[200px] min-w-0'>
+      <TextTooltip
+        content={
+          <span className='min-w-0'>
+            <LinkifiedText>{description}</LinkifiedText>
+          </span>
+        }
+        onlyWhenOverflow
       >
-        {description}
-      </Button>
+        <Button
+          variant='link'
+          onClick={handleClick}
+          className='text-muted-foreground hover:text-foreground block h-auto w-full cursor-pointer overflow-hidden p-0 text-left text-sm text-ellipsis whitespace-nowrap no-underline'
+        >
+          {description}
+        </Button>
+      </TextTooltip>
     </div>
   )
 }

@@ -38,6 +38,7 @@ import { StaticDataTable } from '@/components/data-table'
 import { sideDrawerContentClassName } from '@/components/drawer-layout'
 import { GroupBadge } from '@/components/group-badge'
 import { PublicLayout } from '@/components/layout'
+import { LinkifiedText } from '@/components/linkified-text'
 import { TextTooltip } from '@/components/text-tooltip'
 import { Button } from '@/components/ui/button'
 import {
@@ -640,8 +641,8 @@ function ModelHeader(props: { model: PricingModel }) {
         <ModelBillingModeBadge model={model} />
       </div>
       {description && (
-        <p className='text-muted-foreground mt-2 text-sm leading-relaxed'>
-          {description}
+        <p className='text-muted-foreground mt-2 text-sm leading-relaxed whitespace-pre-line'>
+          <LinkifiedText>{description}</LinkifiedText>
         </p>
       )}
     </header>
