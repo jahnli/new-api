@@ -3,6 +3,7 @@
   "API Base URL": "API Base URL",
   "Doubao": "Doubao",
   "footer.columns.related.links.midjourney": "Midjourney-Proxy",
+  "Magpie": "Magpie",
   "Midjourney": "Midjourney",
   "MidjourneyPlus": "MidjourneyPlus",
   "New API": "New API",
@@ -11,5 +12,6 @@
   "SGLang": "SGLang",
   "StartTLS": "StartTLS",
   "Tokens": "Tokens",
-  "User-Agent": "User-Agent"
+  "User-Agent": "User-Agent",
+  "WebSocket": "WebSocket"
 }

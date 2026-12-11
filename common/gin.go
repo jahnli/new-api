@@ -38,8 +38,11 @@ func IsRequestBodyTooLargeError(err error) bool {
 }
 
 // NormalizeRelayPath maps Playground relay paths (/pg/...) onto their canonical
-// API path (/v1/...) for route matching while leaving other paths unchanged.
+// API path (/v1/... or /v1beta/...) for route matching while leaving other paths unchanged.
 func NormalizeRelayPath(path string) string {
+	if rest, ok := strings.CutPrefix(path, "/pg/v1beta/"); ok {
+		return "/v1beta/" + rest
+	}
 	if rest, ok := strings.CutPrefix(path, "/pg/"); ok {
 		return "/v1/" + rest
 	}

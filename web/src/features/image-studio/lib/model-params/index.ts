@@ -8,6 +8,12 @@ import type {
   StudioMode,
 } from '../../types'
 import {
+  DEFAULT_GEMINI_IMAGE_PARAMETERS,
+  GEMINI_IMAGE_PARAMETERS,
+  isGeminiImageModel,
+} from './gemini-image/config'
+import type { GeminiImageConfig } from './gemini-image/types'
+import {
   GPT_IMAGE_PARAMETERS,
   getGptImageCapabilities,
 } from './gpt-image/config'
@@ -19,7 +25,7 @@ import {
 } from './seedream/config'
 import type { SeedreamConfig } from './seedream/types'
 
-export type ImageModelFamily = 'gpt-image' | 'seedream'
+export type ImageModelFamily = ImageStudioParameters['family']
 
 export interface ImageModelRuntimeLimits {
   maxImages: number
@@ -40,11 +46,27 @@ export interface SeedreamAdapter {
   runtimeLimits: ImageModelRuntimeLimits
 }
 
-export type ImageModelAdapter = GptImageAdapter | SeedreamAdapter
+export interface GeminiImageAdapter {
+  family: 'gemini-image'
+  defaultParameters: GeminiImageConfig
+  runtimeLimits: ImageModelRuntimeLimits
+}
+
+export type ImageModelAdapter =
+  | GptImageAdapter
+  | SeedreamAdapter
+  | GeminiImageAdapter
 
 export function resolveImageModelAdapter(
   model: string
 ): ImageModelAdapter | null {
+  if (isGeminiImageModel(model)) {
+    return {
+      family: 'gemini-image',
+      defaultParameters: DEFAULT_GEMINI_IMAGE_PARAMETERS,
+      runtimeLimits: GEMINI_IMAGE_PARAMETERS.runtimeLimits,
+    }
+  }
   const gptCapabilities = getGptImageCapabilities(model)
   if (gptCapabilities) {
     return {
@@ -86,6 +108,16 @@ export function normalizeConfigForModel(
 ): ImageStudioConfig | null {
   const adapter = resolveImageModelAdapter(config.model)
   if (!adapter) return null
+  if (adapter.family === 'gemini-image') {
+    return {
+      ...config,
+      parameters: GEMINI_IMAGE_PARAMETERS.normalizeParameters(
+        config.parameters.family === 'gemini-image'
+          ? config.parameters
+          : adapter.defaultParameters
+      ),
+    }
+  }
   if (adapter.family === 'gpt-image') {
     const sourceParameters =
       config.parameters.family === 'gpt-image'
@@ -113,6 +145,9 @@ export function normalizeConfigForModel(
 export function isCustomSizeValid(config: ImageStudioConfig): boolean {
   const adapter = resolveImageModelAdapter(config.model)
   if (!adapter || adapter.family !== config.parameters.family) return false
+  if (config.parameters.family === 'gemini-image') {
+    return true
+  }
   if (config.parameters.family === 'gpt-image') {
     return GPT_IMAGE_PARAMETERS.isCustomSizeValid(
       config.parameters,
@@ -125,8 +160,17 @@ export function isCustomSizeValid(config: ImageStudioConfig): boolean {
 export function resolveParameterSize(
   parameters: ImageStudioParameters
 ): string {
+  if (parameters.family === 'gemini-image') {
+    return parameters.size
+  }
   if (parameters.size !== CUSTOM_SIZE) return parameters.size
   return `${parameters.customWidth}x${parameters.customHeight}`
+}
+
+export function getImageRequestCount(
+  parameters: ImageStudioParameters
+): number {
+  return parameters.n ?? 1
 }
 
 export function buildImageGenerationPayload(
@@ -138,6 +182,19 @@ export function buildImageGenerationPayload(
   const adapter = resolveImageModelAdapter(config.model)
   if (!adapter || adapter.family !== config.parameters.family) {
     throw new Error(`Unsupported image model: ${config.model}`)
+  }
+  if (config.parameters.family === 'gemini-image') {
+    return {
+      model: config.model,
+      group: config.group,
+      prompt,
+      gemini: GEMINI_IMAGE_PARAMETERS.buildPayload(
+        config.parameters,
+        prompt,
+        mode,
+        referenceImages
+      ),
+    }
   }
   let modelPayload: Partial<ImageGenerationPayload>
   if (config.parameters.family === 'gpt-image') {
@@ -170,6 +227,13 @@ export function restoreParametersFromRecord(
 ): ImageStudioParameters | null {
   const adapter = resolveImageModelAdapter(record.model)
   if (!adapter) return null
+  if (adapter.family === 'gemini-image') {
+    return GEMINI_IMAGE_PARAMETERS.normalizeParameters(
+      record.parameterSnapshot?.family === 'gemini-image'
+        ? record.parameterSnapshot
+        : { ...adapter.defaultParameters, size: record.size, n: record.n }
+    )
+  }
   if (
     record.parameterSnapshot?.family === 'gpt-image' &&
     adapter.family === 'gpt-image'

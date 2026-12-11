@@ -19,6 +19,10 @@ import { cn } from '@/lib/utils'
 
 import { fileToDataUrl } from '../lib/image-utils'
 import { getImageModelRuntimeLimits } from '../lib/model-params'
+import {
+  GEMINI_IMAGE_INPUT_ACCEPT,
+  isGeminiImageModel,
+} from '../lib/model-params/gemini-image/config'
 import { isGptImageModel } from '../lib/model-params/gpt-image/config'
 import {
   GPT_IMAGE_INPUT_ACCEPT,
@@ -66,6 +70,10 @@ export function GeneratePanel(props: GeneratePanelProps) {
 
   const runtimeLimits = getImageModelRuntimeLimits(props.model)
   const isGptImage = isGptImageModel(props.model)
+  const isGeminiImage = isGeminiImageModel(props.model)
+  let inputAccept = 'image/*'
+  if (isGptImage) inputAccept = GPT_IMAGE_INPUT_ACCEPT
+  if (isGeminiImage) inputAccept = GEMINI_IMAGE_INPUT_ACCEPT
   const maxReferenceImages = runtimeLimits?.maxReferenceImages ?? 0
 
   const addFiles = useCallback(
@@ -73,6 +81,19 @@ export function GeneratePanel(props: GeneratePanelProps) {
       if (props.isBusy) return
       const imageFiles = files.filter((file) => file.type.startsWith('image/'))
       if (imageFiles.length === 0) return
+      if (
+        isGeminiImage &&
+        imageFiles.some(
+          (file) => !GEMINI_IMAGE_INPUT_ACCEPT.split(',').includes(file.type)
+        )
+      ) {
+        toast.error(
+          t(
+            'Gemini reference images must be PNG, JPEG, WebP, HEIC, or HEIF files.'
+          )
+        )
+        return
+      }
       if (
         isGptImage &&
         imageFiles.some(
@@ -107,7 +128,7 @@ export function GeneratePanel(props: GeneratePanelProps) {
       )
       props.onReferenceImagesChange([...props.referenceImages, ...loadedImages])
     },
-    [isGptImage, maxReferenceImages, props, t]
+    [isGptImage, isGeminiImage, maxReferenceImages, props, t]
   )
 
   const handleDrop = (event: DragEvent) => {
@@ -211,7 +232,7 @@ export function GeneratePanel(props: GeneratePanelProps) {
           <input
             ref={fileInputRef}
             type='file'
-            accept={isGptImage ? GPT_IMAGE_INPUT_ACCEPT : 'image/*'}
+            accept={inputAccept}
             multiple
             hidden
             onChange={(event) => {

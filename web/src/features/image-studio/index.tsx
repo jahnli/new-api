@@ -20,6 +20,7 @@ import {
 import { imageSrcToDataUrl } from './lib/image-utils'
 import {
   getImageModelRuntimeLimits,
+  getImageRequestCount,
   isCustomSizeValid,
 } from './lib/model-params'
 import { validateGptImageReference } from './lib/model-params/gpt-image/edit-input'
@@ -95,11 +96,12 @@ export function ImageStudio() {
 
   const runtimeLimits = getImageModelRuntimeLimits(config.model)
   const customSizeValid = isCustomSizeValid(config)
+  const imageRequestCount = getImageRequestCount(config.parameters)
   const imageCountValid =
     runtimeLimits !== null &&
-    config.parameters.n >= 1 &&
-    Number.isInteger(config.parameters.n) &&
-    config.parameters.n <= runtimeLimits.maxImages
+    imageRequestCount >= 1 &&
+    Number.isInteger(imageRequestCount) &&
+    imageRequestCount <= runtimeLimits.maxImages
 
   const referenceCountValid =
     runtimeLimits !== null &&
@@ -108,7 +110,7 @@ export function ImageStudio() {
     runtimeLimits !== null &&
     (runtimeLimits.maxTotalImages === null ||
       mode !== 'edit' ||
-      referenceImages.length + config.parameters.n <=
+      referenceImages.length + imageRequestCount <=
         runtimeLimits.maxTotalImages)
 
   const canGenerate =
@@ -243,6 +245,7 @@ export function ImageStudio() {
           config={config}
           updateModel={updateModel}
           updateGroup={updateGroup}
+          updateParameters={updateParameters}
           updateGptImageConfig={updateGptImageConfig}
           updateSeedreamConfig={updateSeedreamConfig}
           groups={groups}
@@ -255,7 +258,7 @@ export function ImageStudio() {
       {/* Workspace */}
       <div className='flex min-h-0 flex-col gap-4 lg:overflow-hidden lg:p-4'>
         {(recordingSetting.data?.history_enabled === false ||
-          (isGptImage &&
+          (config.parameters.family === 'gpt-image' &&
             config.parameters.outputFormat === 'svg' &&
             mode === 'generate') ||
           activeRecord?.transient) && (

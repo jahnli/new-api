@@ -65,6 +65,7 @@ func SetRelayRouter(router *gin.Engine) {
 	playgroundRouter.Use(middleware.RouteTag("relay"))
 	playgroundRouter.Use(middleware.SystemPerformanceCheck())
 	playgroundRouter.Use(middleware.UserAuth())
+	playgroundRouter.POST("/v1beta/models/:model", middleware.BrowserOriginGuard(), middleware.Distribute(), controller.PlaygroundGemini)
 	playgroundRouter.POST("/systemone", middleware.PreparePlaygroundSystemOne, middleware.ModelRequestRateLimit(), middleware.PrepareTaskPluginRoute(), middleware.Distribute(), controller.RelayTask)
 	playgroundRouter.Use(middleware.Distribute())
 	{

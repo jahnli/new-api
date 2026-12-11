@@ -15,6 +15,7 @@ import { getImageFailures } from '../lib/image-failures'
 import {
   buildImageGenerationPayload,
   getImageModelRuntimeLimits,
+  getImageRequestCount,
   normalizeConfigForModel,
   resolveParameterSize,
   restoreParametersFromRecord,
@@ -177,7 +178,13 @@ export function useImageGeneration({
       const config = normalizeConfigForModel(rawConfig, mode)
       if (!config) return null
       const payload = buildImageGenerationPayload(
-        { ...config, parameters: { ...config.parameters, n: 1 } },
+        {
+          ...config,
+          parameters:
+            config.parameters.family === 'gemini-image'
+              ? config.parameters
+              : { ...config.parameters, n: 1 },
+        },
         prompt,
         mode,
         referenceImages
@@ -188,7 +195,7 @@ export function useImageGeneration({
       }
       const requestedImageCount = Math.min(
         runtimeLimits.maxImages,
-        Math.max(1, config.parameters.n)
+        Math.max(1, getImageRequestCount(config.parameters))
       )
       const controller = new AbortController()
       abortRef.current = controller
@@ -579,7 +586,10 @@ export function useImageGeneration({
       const retryConfig: ImageStudioConfig = {
         model: record.model,
         group: record.group,
-        parameters: { ...parameters, n: 1 },
+        parameters:
+          parameters.family === 'gemini-image'
+            ? parameters
+            : { ...parameters, n: 1 },
       }
       const payload = buildImageGenerationPayload(
         retryConfig,

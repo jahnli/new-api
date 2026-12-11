@@ -4,6 +4,7 @@ import { api, getFreshAuthHeaders } from '@/lib/api'
 import { createServerError } from '@/lib/server-error-message'
 
 import { API_ENDPOINTS, DEFAULT_HISTORY_DISPLAY_LIMIT } from './constants'
+import type { GeminiImageResponse } from './lib/model-params/gemini-image/types'
 import { isGptImageModel } from './lib/model-params/gpt-image/config'
 import { validateGptImageReference } from './lib/model-params/gpt-image/edit-input'
 import type {
@@ -37,6 +38,96 @@ async function postImageRequest(
   onPreview?: ImagePreviewCallback,
   onCompleted?: ImageCompletedCallback
 ): Promise<ImageRequestResult> {
+  if (payload.gemini) {
+    const res = await api.post<GeminiImageResponse>(
+      `${API_ENDPOINTS.GEMINI_MODELS}/${encodeURIComponent(payload.model)}:generateContent`,
+      payload.gemini,
+      {
+        params: { group: payload.group },
+        signal,
+        timeout: 600_000,
+        skipErrorHandler: true,
+      }
+    )
+    if (res.data.error) throw createServerError(res.data)
+    const data: NonNullable<ImageApiResponse['data']> = []
+    let outputFormat: string | undefined
+    const responseText: string[] = []
+    const unsupportedMimeTypes = new Set<string>()
+    for (const candidate of res.data.candidates ?? []) {
+      for (const part of candidate.content?.parts ?? []) {
+        if (part.thought) continue
+        if (part.text?.trim()) responseText.push(part.text.trim())
+        const inline = part.inlineData ?? part.inline_data
+        const file = part.fileData ?? part.file_data
+        const fileUri = file?.fileUri ?? file?.file_uri
+        const media = inline?.data ? inline : file
+        const mimeType = (media?.mimeType ?? media?.mime_type ?? '')
+          .split(';')[0]
+          .trim()
+          .toLowerCase()
+        if (
+          mimeType &&
+          !['image/png', 'image/jpeg', 'image/webp'].includes(mimeType)
+        ) {
+          unsupportedMimeTypes.add(mimeType)
+          continue
+        }
+        if (inline?.data && mimeType) {
+          data.push({ url: `data:${mimeType};base64,${inline.data}` })
+        } else if (fileUri && URL.canParse(fileUri)) {
+          const url = new URL(fileUri)
+          if (url.protocol !== 'https:' && url.protocol !== 'http:') continue
+          data.push({ url: url.href })
+        } else {
+          continue
+        }
+        if (mimeType) outputFormat ??= mimeType.slice('image/'.length)
+      }
+    }
+    // Some Gemini-compatible providers return Markdown images in text parts.
+    // Prefer structured media when present to avoid displaying the same image twice.
+    if (data.length === 0) {
+      const seenImages = new Set<string>()
+      for (const text of responseText) {
+        const images = text.matchAll(
+          /!\[[^\]\r\n]*\]\\?\([ \t]*(data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2})[ \t]*\\?\)/gi
+        )
+        for (const image of images) {
+          const url = image[1]
+          if (seenImages.has(url)) continue
+          seenImages.add(url)
+          data.push({ url })
+          outputFormat ??= image[2].toLowerCase()
+        }
+      }
+    }
+    if (data.length === 0) {
+      const candidate = res.data.candidates?.[0]
+      const reason =
+        res.data.promptFeedback?.blockReason ??
+        res.data.prompt_feedback?.block_reason ??
+        candidate?.finishReason ??
+        candidate?.finish_reason ??
+        'UNKNOWN'
+      const detail = (
+        res.data.promptFeedback?.blockReasonMessage ||
+        res.data.prompt_feedback?.block_reason_message ||
+        candidate?.finishMessage ||
+        candidate?.finish_message ||
+        responseText.join('\n') ||
+        [...unsupportedMimeTypes].join(', ')
+      )
+        .replaceAll(/data:image\/[^,\s]+,[A-Za-z0-9+/=\r\n]+/gi, 'data:image/…')
+        .slice(0, 500)
+      const message = t('Gemini returned no image ({{reason}}).', { reason })
+      throw new Error(detail ? `${message}\n${detail}` : message)
+    }
+    return {
+      response: { data, output_format: outputFormat },
+      requestId: String(res.headers?.['x-oneapi-request-id'] ?? ''),
+    }
+  }
   let body: ImageGenerationPayload | FormData = payload
   if (
     endpoint === API_ENDPOINTS.IMAGE_EDITS &&

@@ -45,13 +45,13 @@
   "History is temporarily disabled during generation": "History is temporarily disabled during generation",
   "Image copied to clipboard": "Image copied to clipboard",
   "Image preview": "Image preview",
-  "Image size": "Image size",
   "Image to image": "Image to image",
   "Increase count": "Increase count",
   "Input in {{currency}} (rate {{rate}})": "Input in {{currency}} (rate {{rate}})",
   "Input in local currency": "Input in local currency",
   "IT & Software": "IT & Software",
   "Look for a special ratio rule matching this user group and this billing group. If one exists, use its ratio. Otherwise, if the billing group has a vendor ratio for the model vendor, use it instead of the base ratio. Otherwise use the billing group base ratio from the pricing table.": "Look for a special ratio rule matching this user group and this billing group. If one exists, use its ratio. Otherwise, if the billing group has a vendor ratio for the model vendor, use it instead of the base ratio. Otherwise use the billing group base ratio from the pricing table.",
+  "Magpie": "Magpie",
   "Mantle (Messages API)": "Mantle (Messages API)",
   "Midjourney": "Midjourney",
   "MidjourneyPlus": "MidjourneyPlus",
@@ -104,5 +104,6 @@
   "User-Agent": "User-Agent",
   "Vendor ratio overrides": "Vendor ratio overrides",
   "Vendors come from the model square vendor table": "Vendors come from the model square vendor table",
+  "WebSocket": "WebSocket",
   "Zhipu GLM": "Zhipu GLM"
 }

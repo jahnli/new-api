@@ -2,6 +2,7 @@ import type { PromptPreset } from './types'
 
 export const API_ENDPOINTS = {
   IMAGE_GENERATIONS: '/pg/images/generations',
+  GEMINI_MODELS: '/pg/v1beta/models',
   IMAGE_EDITS: '/pg/images/edits',
   IMAGE_ASSETS: '/api/image-studio/assets',
   IMAGE_STUDIO_GENERATIONS: '/api/image-studio/generations',

@@ -1,7 +1,6 @@
-import { CircleHelp, Minus, Plus } from 'lucide-react'
+import { CircleHelp } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -31,12 +30,6 @@ interface SeedreamParamsProps {
 
 export function SeedreamParams(props: SeedreamParamsProps) {
   const { t } = useTranslation()
-  const clampImageCount = (imageCount: number) =>
-    Math.min(
-      SEEDREAM_PARAMETERS.runtimeLimits.maxImages,
-      Math.max(1, imageCount)
-    )
-
   const renderSelect = (
     value: string,
     options: readonly string[],
@@ -65,59 +58,6 @@ export function SeedreamParams(props: SeedreamParamsProps) {
 
   return (
     <div className='flex flex-col gap-4'>
-      <div className='flex flex-col gap-1.5'>
-        <Label className='text-muted-foreground text-xs font-medium'>
-          {t('Image count')}
-        </Label>
-        <div className='flex w-full items-center justify-between gap-2'>
-          <Button
-            type='button'
-            variant='outline'
-            size='icon'
-            className='size-8'
-            onClick={() =>
-              props.updateConfig('n', clampImageCount(props.config.n - 1))
-            }
-            disabled={props.disabled || props.config.n <= 1}
-            aria-label={t('Decrease count')}
-          >
-            <Minus className='size-3.5' />
-          </Button>
-          <Input
-            type='number'
-            min={1}
-            max={SEEDREAM_PARAMETERS.runtimeLimits.maxImages}
-            step={1}
-            value={props.config.n}
-            onChange={(event) =>
-              props.updateConfig(
-                'n',
-                clampImageCount(Number(event.target.value) || 1)
-              )
-            }
-            disabled={props.disabled}
-            className='h-8 min-w-0 flex-1 text-center font-medium tabular-nums'
-            aria-label={t('Image count')}
-          />
-          <Button
-            type='button'
-            variant='outline'
-            size='icon'
-            className='size-8'
-            onClick={() =>
-              props.updateConfig('n', clampImageCount(props.config.n + 1))
-            }
-            disabled={
-              props.disabled ||
-              props.config.n >= SEEDREAM_PARAMETERS.runtimeLimits.maxImages
-            }
-            aria-label={t('Increase count')}
-          >
-            <Plus className='size-3.5' />
-          </Button>
-        </div>
-      </div>
-
       <div className='flex flex-col gap-1.5'>
         <Label className='text-muted-foreground text-xs font-medium'>
           {t('Image size')}

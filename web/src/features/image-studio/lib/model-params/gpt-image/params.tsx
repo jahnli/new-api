@@ -1,8 +1,6 @@
-import { Minus, Plus } from 'lucide-react'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -64,14 +62,11 @@ export function GptImageParams(props: GptImageParamsProps) {
   )
   const isGif = config.outputFormat === 'gif'
   const isSvg = config.outputFormat === 'svg'
-  const maxImages = isSvg ? 1 : capabilities.runtimeLimits.maxImages
   const supportsCustomSize = capabilities.supportsCustomSize || isGif
   const supportsTransparency =
     config.outputFormat === 'png' || config.outputFormat === 'webp'
   const supportsCompression =
     config.outputFormat === 'jpeg' || config.outputFormat === 'webp'
-  const clampImageCount = (imageCount: number) =>
-    Math.min(maxImages, Math.max(1, Math.trunc(imageCount) || 1))
   const optionLabels: Record<string, string> = {
     auto: t('auto'),
     low: t('low'),
@@ -123,60 +118,6 @@ export function GptImageParams(props: GptImageParamsProps) {
 
   return (
     <div className='flex flex-col gap-4'>
-      <div className='flex flex-col gap-1.5'>
-        <Label
-          htmlFor={`${id}-count`}
-          className='text-muted-foreground text-xs font-medium'
-        >
-          {t('Image count')}
-        </Label>
-        <div className='flex w-full items-center justify-between gap-2'>
-          <Button
-            type='button'
-            variant='outline'
-            size='icon'
-            className='size-8'
-            onClick={() =>
-              props.updateConfig('n', clampImageCount(config.n - 1))
-            }
-            disabled={props.disabled || config.n <= 1}
-            aria-label={t('Decrease count')}
-          >
-            <Minus className='size-3.5' />
-          </Button>
-          <Input
-            id={`${id}-count`}
-            type='number'
-            min={1}
-            max={maxImages}
-            step={1}
-            value={config.n}
-            onChange={(event) =>
-              props.updateConfig(
-                'n',
-                clampImageCount(Number(event.target.value) || 1)
-              )
-            }
-            disabled={props.disabled}
-            className='h-8 min-w-0 flex-1 text-center font-medium tabular-nums'
-            aria-label={t('Image count')}
-          />
-          <Button
-            type='button'
-            variant='outline'
-            size='icon'
-            className='size-8'
-            onClick={() =>
-              props.updateConfig('n', clampImageCount(config.n + 1))
-            }
-            disabled={props.disabled || config.n >= maxImages}
-            aria-label={t('Increase count')}
-          >
-            <Plus className='size-3.5' />
-          </Button>
-        </div>
-      </div>
-
       <div className='flex flex-col gap-1.5'>
         <Label
           htmlFor={`${id}-size`}

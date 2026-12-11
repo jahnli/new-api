@@ -1,9 +1,16 @@
+import type {
+  GeminiImageConfig,
+  GeminiImageRequest,
+} from './lib/model-params/gemini-image/types'
 import type { GptImageConfig } from './lib/model-params/gpt-image/types'
 import type { SeedreamConfig } from './lib/model-params/seedream/types'
 
 export type StudioMode = 'generate' | 'edit'
 
-export type ImageStudioParameters = GptImageConfig | SeedreamConfig
+export type ImageStudioParameters =
+  | GptImageConfig
+  | SeedreamConfig
+  | GeminiImageConfig
 
 export interface ImageStudioConfig {
   group: string
@@ -94,6 +101,8 @@ export interface GenerationRecord {
 }
 
 export interface ImageGenerationPayload {
+  /** Native Gemini body, sent separately from the workspace routing fields. */
+  gemini?: GeminiImageRequest
   model: string
   group?: string
   prompt: string
