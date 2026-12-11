@@ -1,3 +1,4 @@
+import { DepartmentTreeSelect } from '@semi-intl/avatar/department-tree-select'
 import { useQuery } from '@tanstack/react-query'
 import { AlertCircle, Building2, Loader2, Search } from 'lucide-react'
 import {
@@ -15,6 +16,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CompactDateTimeRangePicker } from '@/features/usage-logs/components/compact-date-time-range-picker'
+import { toIntlLocale } from '@/i18n/languages'
 import { getDateTimePresetRange } from '@/lib/date-time-presets'
 
 import {
@@ -34,7 +36,6 @@ import {
 } from './components/department-overview-skeleton'
 import { DepartmentSearchPrompt } from './components/department-search-prompt'
 import { DepartmentStatsCards } from './components/department-stats-cards'
-import { DepartmentTreeSelect } from './components/department-tree-select'
 import { DepartmentUsersTable } from './components/department-users-table'
 import { ExportDialog } from './components/export-dialog'
 import { NotifySettingsDialog } from './components/notify-settings-dialog'
@@ -57,7 +58,7 @@ import type { DepartmentQueryParams, DeptTreeNode } from './types'
 const EMPTY_DEPARTMENT_TREE: DeptTreeNode[] = []
 
 export function DataOverview() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [selectedNode, setSelectedNode] = useState<DeptTreeNode | null>(null)
   const [dateRange, setDateRange] = useState<{ start?: Date; end?: Date }>(() =>
     getDateTimePresetRange('thisWeek')
@@ -256,6 +257,8 @@ export function DataOverview() {
   } else if (treeData) {
     departmentSelector = (
       <DepartmentTreeSelect
+        locale={toIntlLocale(i18n.resolvedLanguage || i18n.language)}
+        isNodeDisabled={isDepartmentNodeDisabled}
         treeData={displayTreeData}
         value={selectedNode?.value}
         onValueChange={handleDeptChange}

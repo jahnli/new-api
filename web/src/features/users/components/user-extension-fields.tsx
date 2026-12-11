@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { DepartmentTreeSelect } from '@semi-intl/avatar/department-tree-select'
 import { useQuery } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import { useFormContext, useWatch } from 'react-hook-form'
@@ -38,7 +39,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { DepartmentTreeSelect } from '@/features/data-overview/components/department-tree-select'
+import { toIntlLocale } from '@/i18n/languages'
 import { ROLE, getRoleLabelKey, usesOverviewDepartments } from '@/lib/roles'
 
 import { getAdminFullDepartmentTree, getSalesUsers } from '../api'
@@ -61,7 +62,7 @@ interface UserExtensionFieldsProps {
 }
 
 export function UserExtensionFields(props: UserExtensionFieldsProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { control } = useFormContext<UserFormValues>()
   const bpRoleLabel = t(getRoleLabelKey(ROLE.BU_BP, props.externalMode))
   const role = useWatch({ control, name: 'role' }) ?? ROLE.USER
@@ -148,6 +149,12 @@ export function UserExtensionFields(props: UserExtensionFieldsProps) {
             <div className='flex items-center gap-2'>
               <FormControl>
                 <DepartmentTreeSelect
+                  locale={toIntlLocale(i18n.resolvedLanguage || i18n.language)}
+                  isNodeDisabled={(node) =>
+                    node.node_type !== 'department' ||
+                    !node.department_id ||
+                    !node.company_id
+                  }
                   treeData={fullDeptTreeData}
                   value={field.value?.value}
                   onValueChange={(_, node) => {

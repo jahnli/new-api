@@ -1,15 +1,13 @@
+import type { DepartmentTreeNode } from '@semi-intl/avatar/department-tree-select'
+
 import type { UserProfile } from '@/features/users/types'
 
-export interface DeptTreeNode {
-  value: string
-  label: string
+export interface DeptTreeNode extends DepartmentTreeNode {
   disabled: boolean
-  loading?: boolean
   company_id?: number
   platform?: string
   node_type?: 'overview' | 'company' | 'department' | string
   department_id?: string
-  error?: string
   children: DeptTreeNode[]
 }
 
