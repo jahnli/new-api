@@ -76,18 +76,18 @@ describe('user activity time column', () => {
       <I18nextProvider i18n={i18n}>{element as ReactElement}</I18nextProvider>
     )
 
-    expect(getByText('Created')).toHaveClass('sr-only')
-    expect(getByText('Last Login')).toHaveClass('sr-only')
-    expect(container.querySelector('[title="Created"]')).toBeInTheDocument()
-    expect(container.querySelector('[title="Last Login"]')).toBeInTheDocument()
-    const labels = container.querySelectorAll('[title]')
-    expect(labels[0]).toHaveAttribute('title', 'Last Login')
-    expect(labels[1]).toHaveAttribute('title', 'Created')
+    const labels = container.querySelectorAll('[tabindex="0"]')
+    expect(labels).toHaveLength(2)
+    expect(labels[0]).toContainElement(getByText('Last Login'))
+    expect(labels[1]).toContainElement(getByText('Created'))
     expect(container.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(
       2
     )
     const timestamps = container.querySelectorAll('time')
     expect(timestamps).toHaveLength(2)
+    for (const time of timestamps) {
+      expect(time.textContent).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
+    }
     expect(timestamps[0]).toHaveAttribute(
       'datetime',
       '2023-11-14T23:13:20.000Z'

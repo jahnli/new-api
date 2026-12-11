@@ -185,6 +185,18 @@ For commercial licensing, please contact support@quantumnous.com
   }
 }
 
+/* The shared activity-time component owns its typography. */
+@utility table-cell-typography {
+  & :is(th, td) *:not(:where(.si-activity-time, .si-activity-time *)) {
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+  }
+  & [data-table-text='secondary']:not(:where(.si-activity-time)) {
+    @apply text-xs font-normal;
+  }
+}
+
 @utility container {
   margin-inline: auto;
   padding-inline: 2rem;

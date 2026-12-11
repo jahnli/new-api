@@ -33,7 +33,6 @@ import { GroupBadge } from '@/components/group-badge'
 import { LongText } from '@/components/long-text'
 import { StatusBadge } from '@/components/status-badge'
 import { TableId } from '@/components/table-id'
-import { TextTooltip } from '@/components/text-tooltip'
 import { Progress } from '@/components/ui/progress'
 import {
   Tooltip,
@@ -45,7 +44,7 @@ import { useDemoMode } from '@/hooks/use-demo-mode'
 import { useExternalMode } from '@/hooks/use-external-mode'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatQuotaWithCurrency } from '@/lib/currency'
-import { formatQuota, formatTimestampToDate } from '@/lib/format'
+import { formatQuota } from '@/lib/format'
 import { ROLE, getRoleLabelKey } from '@/lib/roles'
 import { formatDate } from '@/lib/time'
 import { calculateUnitPricePer100MTokens } from '@/lib/unit-price'
@@ -399,8 +398,6 @@ export function userActivityTimeColumn<T extends UserColumnRow>(
         lastLoginAt={row.original.last_login_at}
         createdAt={row.original.created_at}
         locale={locale}
-        formatTimestamp={formatTimestampToDate}
-        labelTooltip={TextTooltip}
       />
     ),
     size: 260,
