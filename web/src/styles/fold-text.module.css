@@ -1,0 +1,66 @@
+.top {
+  --fold-origin: top;
+  --fold-turn: rotateX(-92deg);
+  --fold-light: to bottom;
+}
+
+.bottom {
+  --fold-origin: bottom;
+  --fold-turn: rotateX(92deg);
+  --fold-light: to top;
+}
+
+.left {
+  --fold-origin: left;
+  --fold-turn: rotateY(92deg);
+  --fold-light: to right;
+}
+
+.right {
+  --fold-origin: right;
+  --fold-turn: rotateY(-92deg);
+  --fold-light: to left;
+}
+
+.piece {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .piece {
+    position: relative;
+    transform-origin: var(--fold-origin);
+    backface-visibility: hidden;
+    animation: unfold var(--fold-duration) cubic-bezier(0.165, 0.84, 0.44, 1)
+      backwards;
+  }
+
+  .piece::after {
+    content: attr(data-fold-piece);
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    -webkit-text-fill-color: transparent;
+    background: linear-gradient(var(--fold-light), currentColor, transparent);
+    mix-blend-mode: multiply;
+    background-clip: text;
+    opacity: 0;
+    animation: inherit;
+    animation-name: unshade;
+  }
+}
+
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: perspective(var(--fold-perspective)) var(--fold-turn);
+  }
+}
+
+@keyframes unshade {
+  from {
+    opacity: var(--fold-shading);
+  }
+}

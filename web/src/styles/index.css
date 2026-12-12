@@ -790,20 +790,29 @@ For commercial licensing, please contact support@quantumnous.com
   position: relative;
   display: inline-block;
   overflow: hidden;
-  background: linear-gradient(
+  --hero-gradient: linear-gradient(
     90deg,
     color-mix(in oklch, var(--primary) 68%, var(--background)) 0%,
     color-mix(in oklch, var(--primary) 74%, var(--background)) 35%,
     color-mix(in oklch, var(--primary) 88%, var(--background)) 65%,
     color-mix(in oklch, var(--primary) 80%, var(--background)) 100%
   );
-  background-clip: text;
-  color: transparent;
-  -webkit-background-clip: text;
   filter: drop-shadow(
       0 0 10px color-mix(in oklch, var(--primary) 22%, transparent)
     )
     drop-shadow(0 0 24px color-mix(in oklch, var(--primary) 14%, transparent));
+}
+
+/* Clip the gradient to each rotating glyph so it remains visible in 3D. */
+.hero-gradient-shimmer [data-fold-piece] {
+  background-image: var(--hero-gradient);
+  background-size: calc(100% * var(--fold-count)) 100%;
+  background-position: calc(
+      100% * var(--fold-index) / max(1, var(--fold-count) - 1)
+    )
+    0;
+  background-clip: text;
+  color: transparent;
 }
 
 .hero-gradient-shimmer::after {
@@ -826,16 +835,13 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 .dark .hero-gradient-shimmer {
-  background: linear-gradient(
+  --hero-gradient: linear-gradient(
     90deg,
     color-mix(in oklch, var(--primary) 56%, var(--background)) 0%,
     color-mix(in oklch, var(--primary) 70%, var(--background)) 35%,
     color-mix(in oklch, var(--primary) 84%, var(--background)) 65%,
     color-mix(in oklch, var(--primary) 76%, var(--background)) 100%
   );
-  background-clip: text;
-  color: transparent;
-  -webkit-background-clip: text;
   filter: drop-shadow(
       0 0 12px color-mix(in oklch, var(--primary) 36%, transparent)
     )

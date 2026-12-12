@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { ArrowRight, BookOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { FoldText } from '@/components/FoldText'
 import { Button } from '@/components/ui/button'
 import { useStatus } from '@/hooks/use-status'
 
@@ -93,11 +94,16 @@ export function Hero(props: HeroProps) {
             className='landing-animate-fade-up text-[clamp(2.25rem,4.5vw,3.25rem)] leading-[1.15] font-bold tracking-tight'
             style={{ animationDelay: '60ms' }}
           >
-            {t('Unified API Gateway for')}
+            <FoldText
+              className='text-balance'
+              text={t('Unified API Gateway for')}
+            />
             <br />
-            <span className='hero-gradient-shimmer'>
-              {t('Vast Range of AI Models')}
-            </span>
+            <FoldText
+              className='hero-gradient-shimmer text-balance'
+              text={t('Vast Range of AI Models')}
+              delay={0.36}
+            />
           </h1>
           <p
             className='landing-animate-fade-up text-muted-foreground/80 mt-5 max-w-xl text-base leading-relaxed opacity-0 md:text-[15px]'
