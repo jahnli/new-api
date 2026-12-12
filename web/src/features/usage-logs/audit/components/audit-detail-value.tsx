@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { UserAvatarInline } from '@semi-intl/avatar/avatar'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
@@ -24,6 +25,7 @@ import { cn } from '@/lib/utils'
 export function AuditDetailValue(props: {
   label: string
   value: string
+  isUsername?: boolean
   mono?: boolean
   copyable?: boolean
   className?: string
@@ -33,14 +35,18 @@ export function AuditDetailValue(props: {
     <div
       className={cn('flex min-w-0 items-start gap-1 text-xs', props.className)}
     >
-      <span
-        className={cn(
-          'min-w-0 flex-1 leading-5 wrap-anywhere break-normal whitespace-pre-wrap',
-          props.mono && 'font-mono'
-        )}
-      >
-        {props.value}
-      </span>
+      {props.isUsername ? (
+        <UserAvatarInline size='small' user={{ name: props.value }} />
+      ) : (
+        <span
+          className={cn(
+            'min-w-0 flex-1 leading-5 wrap-anywhere break-normal whitespace-pre-wrap',
+            props.mono && 'font-mono'
+          )}
+        >
+          {props.value}
+        </span>
+      )}
       {(props.copyable || props.value.length > 48) && (
         <CopyButton
           value={props.value}

@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { UserAvatarInline } from '@semi-intl/avatar/avatar'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -81,7 +82,15 @@ export function UsersDeleteDialog() {
       desc={
         <>
           {t('This will permanently delete user')}{' '}
-          <span className='font-semibold'>{currentRow?.username}</span>
+          {currentRow && (
+            <UserAvatarInline
+              size='small'
+              user={{
+                name: currentRow.username,
+                avatarUrl: currentRow.avatar_url,
+              }}
+            />
+          )}
           {t('. This action cannot be undone.')}
         </>
       }

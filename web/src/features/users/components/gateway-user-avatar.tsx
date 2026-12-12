@@ -5,7 +5,6 @@ import {
 } from '@semi-intl/avatar/avatar'
 import { useTranslation } from 'react-i18next'
 
-import { TextTooltip } from '@/components/text-tooltip'
 import { useExternalMode } from '@/hooks/use-external-mode'
 import { toIntlLocale } from '@/i18n/languages'
 import { useAuthStore } from '@/stores/auth-store'
@@ -13,9 +12,9 @@ import { useAuthStore } from '@/stores/auth-store'
 import { USER_ROLE } from '../constants'
 import type { UserProfile } from '../types'
 
-interface GatewayUserAvatarProps extends Omit<
+interface GatewayUserAvatarProps extends Pick<
   UserAvatarProps,
-  'user' | 'profile' | 'renderText' | 'locale'
+  'width' | 'size' | 'href' | 'target' | 'onHoverOpen'
 > {
   user: UserProfile
   hoverCard?: boolean
@@ -48,14 +47,9 @@ export function GatewayUserAvatar(props: GatewayUserAvatarProps) {
       }}
       locale={toIntlLocale(i18n.resolvedLanguage || i18n.language)}
       size={props.size}
-      className={props.className}
-      style={props.style}
-      nameClassName={props.nameClassName}
-      userIdClassName={props.userIdClassName}
-      avatarClassName={props.avatarClassName}
+      width={props.width}
       href={props.href}
       target={props.target}
-      preview={props.preview}
       profile={
         props.hoverCard === false
           ? undefined
@@ -84,11 +78,6 @@ export function GatewayUserAvatar(props: GatewayUserAvatarProps) {
             }
       }
       onHoverOpen={props.onHoverOpen}
-      renderText={(text) => (
-        <TextTooltip content={text} onlyWhenOverflow>
-          <span className='block truncate'>{text}</span>
-        </TextTooltip>
-      )}
     />
   )
 }

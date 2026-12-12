@@ -1,3 +1,4 @@
+import { UserAvatar } from '@semi-intl/avatar/avatar'
 import { Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -96,13 +97,13 @@ export function UserInfoDialog({
   } else if (userInfo) {
     content = (
       <div className='space-y-4 py-4'>
-        {/* Basic Info */}
-        <div className='grid grid-cols-2 gap-4'>
-          <InfoItem label={t('Username')} value={userInfo.username} />
-          {userInfo.display_name && (
-            <InfoItem label={t('Display Name')} value={userInfo.display_name} />
-          )}
-        </div>
+        <UserAvatar
+          user={{
+            name: userInfo.display_name || userInfo.username,
+            userId: userInfo.username,
+            avatarUrl: userInfo.avatar_url,
+          }}
+        />
 
         {/* Balance Info */}
         <div className='grid grid-cols-2 gap-4'>

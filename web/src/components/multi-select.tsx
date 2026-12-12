@@ -43,6 +43,8 @@ import { cn } from '@/lib/utils'
 export type Option = {
   label: string
   value: string
+  /** Rich content for the menu and selected chips. Keep label as searchable text. */
+  renderLabel?: (placement: 'item' | 'chip') => React.ReactNode
   /**
    * Secondary text shown beside the option in the dropdown. Chips for hinted
    * values also carry a marker icon whose tooltip repeats the hint.
@@ -185,31 +187,10 @@ export function MultiSelect(props: MultiSelectProps) {
     [props.selected]
   )
 
-  // Lookup of value -> display label so chips and items can show friendly names
-  // even when the underlying option list changes (e.g. custom-added values).
-  const labelMap = React.useMemo(() => {
-    const map = new Map<string, string>()
-    for (const option of props.options) {
-      map.set(option.value, option.label)
-    }
-    return map
-  }, [props.options])
-
-  const hintMap = React.useMemo(() => {
-    const map = new Map<string, string>()
-    for (const option of props.options) {
-      if (option.hint) map.set(option.value, option.hint)
-    }
-    return map
-  }, [props.options])
-
-  const iconMap = React.useMemo(() => {
-    const map = new Map<string, React.ReactNode>()
-    for (const option of props.options) {
-      if (option.icon) map.set(option.value, option.icon)
-    }
-    return map
-  }, [props.options])
+  const optionsByValue = React.useMemo(
+    () => new Map(props.options.map((option) => [option.value, option])),
+    [props.options]
+  )
 
   const trimmedInput = inputValue.trim()
   const inputMatchesExisting =
@@ -354,6 +335,10 @@ export function MultiSelect(props: MultiSelectProps) {
     <Combobox
       multiple
       items={items}
+      itemToStringLabel={(value) => {
+        const option = optionsByValue.get(value)
+        return option?.renderLabel ? `${option.label} ${value}` : value
+      }}
       value={props.selected}
       onValueChange={handleValueChange}
       inputValue={inputValue}
@@ -399,19 +384,21 @@ export function MultiSelect(props: MultiSelectProps) {
             return (
               <>
                 {visibleValues.map((value) => {
-                  const label = labelMap.get(value) ?? value
+                  const option = optionsByValue.get(value)
+                  const label = option?.label ?? value
                   const position = props.selected.indexOf(value)
                   const dropPosition =
                     dropTarget?.value === value ? dropTarget.position : null
                   const reorderLabel = t('Drag {{group}} to reorder', {
                     group: label,
                   })
-                  const hint = hintMap.get(value)
-                  const icon = iconMap.get(value)
+                  const hint = option?.hint
+                  const icon = option?.icon
                   return (
                     <ComboboxChip
                       key={value}
                       className={cn(
+                        option?.renderLabel && 'h-auto max-w-full',
                         dropPosition === 'before' &&
                           'border-l-primary border-l-2',
                         dropPosition === 'after' &&
@@ -522,11 +509,15 @@ export function MultiSelect(props: MultiSelectProps) {
                             onPointerDown={(event) => event.stopPropagation()}
                             className='max-w-[16rem] cursor-pointer truncate rounded-sm hover:underline'
                           >
-                            {label}
+                            {option?.renderLabel?.('chip') ?? label}
                           </button>
                         </TextTooltip>
                       ) : (
-                        <span className='max-w-[16rem] truncate'>{label}</span>
+                        (option?.renderLabel?.('chip') ?? (
+                          <span className='max-w-[16rem] truncate'>
+                            {label}
+                          </span>
+                        ))
                       )}
                       {hint && (
                         <TextTooltip content={hint}>
@@ -604,9 +595,10 @@ export function MultiSelect(props: MultiSelectProps) {
           <ComboboxCollection>
             {(item: string) => {
               const isCreate = canCreate && item === trimmedInput
-              const label = labelMap.get(item) ?? item
-              const hint = hintMap.get(item)
-              const icon = iconMap.get(item)
+              const option = optionsByValue.get(item)
+              const label = option?.label ?? item
+              const hint = option?.hint
+              const icon = option?.icon
               return (
                 <ComboboxItem
                   key={item}
@@ -638,7 +630,9 @@ export function MultiSelect(props: MultiSelectProps) {
                           {icon}
                         </span>
                       )}
-                      <span className='truncate'>{label}</span>
+                      {option?.renderLabel?.('item') ?? (
+                        <span className='truncate'>{label}</span>
+                      )}
                       {hint && (
                         <span
                           aria-hidden='true'

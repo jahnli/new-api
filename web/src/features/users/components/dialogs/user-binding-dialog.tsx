@@ -34,6 +34,7 @@ import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Dialog } from '@/components/dialog'
 import { StatusBadge } from '@/components/status-badge'
+import { TableId } from '@/components/table-id'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
@@ -55,6 +56,7 @@ import {
   adminUnbindCustomOAuth,
 } from '../../api'
 import type { User } from '../../types'
+import { GatewayUserAvatar } from '../gateway-user-avatar'
 import { useUsers } from '../users-provider'
 
 interface Props {
@@ -325,9 +327,14 @@ export function UserBindingDialog(props: Props) {
           <div className='space-y-3'>
             <div className='flex items-center justify-between'>
               {user && (
-                <p className='text-muted-foreground text-sm'>
-                  {user.username} (ID: {user.id})
-                </p>
+                <div className='flex min-w-0 items-center gap-2'>
+                  <GatewayUserAvatar
+                    user={user}
+                    size='small'
+                    hoverCard={false}
+                  />
+                  <TableId value={`#${user.id}`} />
+                </div>
               )}
               <Tooltip>
                 <TooltipTrigger

@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { UserAvatar, UserAvatarInline } from '@semi-intl/avatar/avatar'
 import { flexRender, type Cell } from '@tanstack/react-table'
 import { ChevronRight, KeyRound } from 'lucide-react'
 import { useState } from 'react'
@@ -25,10 +26,8 @@ import { CopyButton } from '@/components/copy-button'
 import { Dialog } from '@/components/dialog'
 import { GroupBadge } from '@/components/group-badge'
 import { StatusBadge, type StatusVariant } from '@/components/status-badge'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { useDemoMode } from '@/hooks/use-demo-mode'
-import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
 import dayjs from '@/lib/dayjs'
 import { DEMO_MODE_MASK } from '@/lib/demo-mode'
 import { formatLogQuota, formatTimestampToDate } from '@/lib/format'
@@ -245,8 +244,20 @@ export function CommonLogMobileCard<TData>(props: {
         <div className='grid min-w-0 grid-cols-2 gap-x-4 gap-y-0.5'>
           {visibleMetadata.map((id) => {
             const field = fields[id]
+            const mask = demoMode ? DEMO_MODE_MASK : '••••'
             let fieldContent = <span className='truncate'>{field.value}</span>
-            if (id === 'group') {
+            if (id === 'user') {
+              fieldContent = (
+                <UserAvatarInline
+                  user={
+                    sensitiveVisible
+                      ? { name: field.value, avatarUrl: log.avatar_url }
+                      : { name: mask }
+                  }
+                  size='small'
+                />
+              )
+            } else if (id === 'group') {
               fieldContent = (
                 <GroupBadge
                   group={field.value}
@@ -266,26 +277,11 @@ export function CommonLogMobileCard<TData>(props: {
             }
             return (
               <div key={id} className='flex min-w-0 items-center gap-2'>
-                <span className='text-muted-foreground max-w-[40%] shrink-0 text-xs [overflow-wrap:anywhere]'>
-                  {id === 'user' ? (
-                    <Avatar className='ring-border/60 size-6 shrink-0 ring-1'>
-                      <AvatarFallback
-                        className='text-[11px] font-semibold'
-                        style={
-                          sensitiveVisible
-                            ? getUserAvatarStyle(log.username)
-                            : undefined
-                        }
-                      >
-                        {sensitiveVisible
-                          ? getUserAvatarFallback(log.username)
-                          : '•'}
-                      </AvatarFallback>
-                    </Avatar>
-                  ) : (
-                    field.label
-                  )}
-                </span>
+                {id !== 'user' && (
+                  <span className='text-muted-foreground max-w-[40%] shrink-0 text-xs [overflow-wrap:anywhere]'>
+                    {field.label}
+                  </span>
+                )}
                 {sensitiveVisible ? (
                   <Button
                     variant='ghost'
@@ -298,7 +294,7 @@ export function CommonLogMobileCard<TData>(props: {
                   </Button>
                 ) : (
                   <span className='min-w-0 py-1.5'>
-                    {demoMode ? DEMO_MODE_MASK : '••••'}
+                    {id === 'user' ? fieldContent : mask}
                   </span>
                 )}
               </div>
@@ -376,9 +372,19 @@ export function CommonLogMobileCard<TData>(props: {
       >
         {activeField && (
           <div className='space-y-4'>
-            <p className='bg-muted rounded-lg p-4 text-base [overflow-wrap:anywhere] whitespace-pre-wrap'>
-              {activeField.value}
-            </p>
+            {selectedField === 'user' ? (
+              <UserAvatar
+                user={{
+                  name: log.display_name || log.username,
+                  userId: log.username,
+                  avatarUrl: log.avatar_url,
+                }}
+              />
+            ) : (
+              <p className='bg-muted rounded-lg p-4 text-base [overflow-wrap:anywhere] whitespace-pre-wrap'>
+                {activeField.value}
+              </p>
+            )}
             {selectedField === 'model' && model.responseModel && (
               <ResponseModelDetails observation={model.responseModel} />
             )}

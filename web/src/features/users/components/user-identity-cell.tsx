@@ -17,8 +17,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import { LongText } from '@/components/long-text'
-import { getDemoModeUsername } from '@/lib/demo-mode'
+import { UserAvatar } from '@semi-intl/avatar/avatar'
+
+import { DEMO_MODE_USERNAME_MASK } from '@/lib/demo-mode'
 import { buildFeishuUserChatUrl } from '@/lib/utils'
 
 import type { UserProfile } from '../types'
@@ -27,29 +28,24 @@ import { GatewayUserAvatar } from './gateway-user-avatar'
 export function UserIdentityCell(props: {
   user: UserProfile
   demoMode: boolean
-  usernameClassName?: string
 }) {
-  const user = props.user
-  const username = user.username
-  const displayName = user.display_name
-  const primaryName = getDemoModeUsername(
-    displayName || username,
-    props.demoMode
-  )
-
   if (props.demoMode) {
-    return <LongText className='w-[130px] font-normal'>{primaryName}</LongText>
+    return (
+      <UserAvatar
+        user={{ name: DEMO_MODE_USERNAME_MASK, userId: '' }}
+        width='list'
+        size='small'
+      />
+    )
   }
 
-  const feishuChatUrl = buildFeishuUserChatUrl(user.open_id)
   return (
     <GatewayUserAvatar
-      user={user}
-      className='w-[130px]'
-      size={24}
-      href={feishuChatUrl || undefined}
+      user={props.user}
+      width='list'
+      size='small'
+      href={buildFeishuUserChatUrl(props.user.open_id)}
       target='_blank'
-      userIdClassName={props.usernameClassName}
     />
   )
 }

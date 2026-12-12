@@ -78,23 +78,21 @@ export function DeliveryTable(props: {
         accessorKey: 'username',
         header: t('Recipient'),
         cell: ({ row }) => {
-          if (row.original.username) {
+          if (row.original.username || row.original.display_name) {
             return (
-              <div className='pl-2'>
-                <LogUserCell
-                  className='w-full'
-                  userId={row.original.user_id ?? 0}
-                  username={row.original.username}
-                  displayName={row.original.display_name}
-                  avatarUrl={row.original.avatar_url || undefined}
-                  openId={row.original.open_id || undefined}
-                  gender={row.original.gender}
-                  canFetchUserDetails={
-                    props.canFetchUserDetails && (row.original.user_id ?? 0) > 0
-                  }
-                  sensitiveVisible
-                />
-              </div>
+              <LogUserCell
+                width='fluid'
+                userId={row.original.user_id ?? 0}
+                username={row.original.username ?? ''}
+                displayName={row.original.display_name}
+                avatarUrl={row.original.avatar_url || undefined}
+                openId={row.original.open_id || undefined}
+                gender={row.original.gender}
+                canFetchUserDetails={
+                  props.canFetchUserDetails && (row.original.user_id ?? 0) > 0
+                }
+                sensitiveVisible
+              />
             )
           }
           return (

@@ -8,7 +8,6 @@ import {
   ArrowDown,
   KeyRound,
   ShieldAlert,
-  UserRound,
   Link2,
   CreditCard,
   BarChart3,
@@ -50,6 +49,7 @@ import {
 import { getUserActionMessage, MANAGE_ACTION_TITLES } from '../lib/user-actions'
 import type { User } from '../types'
 import { UserBindingDialog } from './dialogs/user-binding-dialog'
+import { GatewayUserAvatar } from './gateway-user-avatar'
 import { UserDisableTiming } from './user-disable-timing'
 import { useUsers } from './users-provider'
 
@@ -359,12 +359,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           closeOnOutsideClick
           onOpenChange={setDisableOpen}
           title={t('Disable')}
-          desc={
-            <span className='inline-flex max-w-full items-center gap-1.5'>
-              <UserRound aria-hidden='true' className='size-3.5 shrink-0' />
-              <bdi className='break-all'>{user.username}</bdi>
-            </span>
-          }
+          desc={<GatewayUserAvatar user={user} hoverCard={false} />}
           className='data-[size=default]:sm:max-w-md'
           disabled={disableAt !== undefined && disableAt <= Date.now() / 1000}
           confirmText={

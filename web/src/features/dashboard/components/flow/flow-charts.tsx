@@ -1,3 +1,4 @@
+import { UserAvatarInline } from '@semi-intl/avatar/avatar'
 import { useQuery } from '@tanstack/react-query'
 import { VChart } from '@visactor/react-vchart'
 import type { EventParamsDefinition, IVChart } from '@visactor/vchart'
@@ -376,7 +377,11 @@ export function FlowCharts(props: FlowChartsProps) {
   const userFilterOptions = useMemo(
     () =>
       flowData.filterOptions.users.map((user) => ({
-        label: `${user.label} · ${user.valueLabel}`,
+        label: user.label,
+        renderLabel: () => (
+          <UserAvatarInline size='small' user={{ name: user.label }} />
+        ),
+        hint: user.valueLabel,
         value: user.value,
       })),
     [flowData.filterOptions.users]

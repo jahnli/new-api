@@ -3,7 +3,6 @@ FROM oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb472
 ARG MODEL_SQUARE_AES_KEY
 WORKDIR /build/web
 COPY web/package.json web/bun.lock ./
-COPY web/vendor/ ./vendor/
 RUN bun install --frozen-lockfile
 COPY ./web ./
 COPY ./VERSION /build/VERSION

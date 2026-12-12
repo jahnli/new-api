@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { ViewIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import { UserAvatarInline } from '@semi-intl/avatar/avatar'
 import type { ColumnDef } from '@tanstack/react-table'
 /* eslint-disable react-refresh/only-export-components */
 import { useMemo, useState } from 'react'
@@ -153,12 +154,16 @@ export function useTaskLogsColumns(
             if (!plugin) {
               return <span className='text-muted-foreground/60 text-xs'>-</span>
             }
-            const authorTooltip = [
-              plugin.author?.name.trim(),
-              getSafePluginAuthorUrl(plugin.author),
-            ]
-              .filter(Boolean)
-              .join('\n')
+            const authorName = plugin.author?.name.trim()
+            const authorUrl = getSafePluginAuthorUrl(plugin.author)
+            const authorTooltip = authorName ? (
+              <div className='grid gap-1'>
+                <UserAvatarInline user={{ name: authorName }} size='small' />
+                {authorUrl}
+              </div>
+            ) : (
+              authorUrl
+            )
             return (
               <TextTooltip content={authorTooltip}>
                 <div className='flex max-w-full min-w-0 flex-col gap-0.5'>

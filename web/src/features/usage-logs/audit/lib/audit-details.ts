@@ -64,6 +64,7 @@ const TOKEN_AUDIT_OPERATIONS: Record<
 }
 
 export type AuditDetailField = {
+  isUsername?: boolean
   label: string
   value: unknown
   copyable?: boolean
@@ -500,6 +501,9 @@ export function buildAuditDetails(
     typeof params.id === 'number' || typeof params.id === 'string'
       ? params.id
       : undefined
+  const targetIsUser =
+    action.startsWith('user.') ||
+    (typeof params.name !== 'string' && typeof params.username === 'string')
   let target = targetName
   if (targetId !== undefined) {
     target = targetName ? `${targetName} (ID: ${targetId})` : `ID: ${targetId}`
@@ -593,7 +597,11 @@ export function buildAuditDetails(
     delete params.total
   }
   for (const [key, value] of Object.entries(params)) {
-    fields.push({ label: auditFieldLabel(key, t), value })
+    fields.push({
+      label: auditFieldLabel(key, t),
+      value,
+      isUsername: key === 'target_username' || key === 'username',
+    })
   }
   if (
     typeof metadata.login_method === 'string' &&
@@ -636,6 +644,7 @@ export function buildAuditDetails(
     actor,
     actorRole,
     target,
+    targetIsUser,
     authentication,
     fields,
     extra,

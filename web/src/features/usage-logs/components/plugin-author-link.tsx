@@ -16,8 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { LinkSquare01Icon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/react'
+import { UserAvatarInline } from '@semi-intl/avatar/avatar'
 
 import { cn } from '@/lib/utils'
 
@@ -35,27 +34,15 @@ export function PluginAuthorLink(props: PluginAuthorLinkProps) {
   const authorName = props.author.name.trim()
   if (!authorName) return null
 
-  if (!authorUrl) {
-    return <span className={props.className}>{authorName}</span>
-  }
-
   return (
     <span className={cn('inline-flex min-w-0 flex-col', props.className)}>
-      <a
+      <UserAvatarInline
+        user={{ name: authorName }}
+        size='small'
         href={authorUrl}
         target='_blank'
-        rel='noopener noreferrer'
-        className='inline-flex min-w-0 items-center gap-1 hover:underline'
-      >
-        <span className='truncate'>{authorName}</span>
-        <HugeiconsIcon
-          icon={LinkSquare01Icon}
-          className='size-3 shrink-0'
-          strokeWidth={2}
-          aria-hidden='true'
-        />
-      </a>
-      {props.showUrl ? (
+      />
+      {props.showUrl && authorUrl ? (
         <span className='text-muted-foreground truncate font-mono text-[11px]'>
           {authorUrl}
         </span>

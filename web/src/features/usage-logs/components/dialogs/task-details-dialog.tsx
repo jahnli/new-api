@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { Shield01Icon, Wrench01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import { UserAvatarInline } from '@semi-intl/avatar/avatar'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
@@ -208,7 +209,19 @@ export function TaskDetailsDialog(props: TaskDetailsDialogProps) {
           >
             <DetailRow
               label={t('User')}
-              value={props.log.username || String(props.log.user_id)}
+              value={
+                <UserAvatarInline
+                  size='small'
+                  user={
+                    demoMode
+                      ? { name: DEMO_MODE_USERNAME_MASK }
+                      : {
+                          name: props.log.username || String(props.log.user_id),
+                          avatarUrl: props.log.avatar_url,
+                        }
+                  }
+                />
+              }
             />
             <DetailRow
               label={t('Channel')}

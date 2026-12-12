@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { UserAvatarInline } from '@semi-intl/avatar/avatar'
 import { useQuery } from '@tanstack/react-query'
 import {
   ArrowUpCircle,
@@ -23,7 +24,6 @@ import {
   Download,
   FolderGit2,
   TriangleAlert,
-  UserRound,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
@@ -192,29 +192,14 @@ export function MarketplaceAuthorLine(props: { plugin: MarketplacePlugin }) {
     'h-auto max-w-full justify-start px-0 text-xs whitespace-normal'
   return (
     <div className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs'>
-      {plugin.author &&
-        (plugin.author.url ? (
-          <Button
-            role='link'
-            variant='link'
-            size='xs'
-            className={linkClass}
-            render={
-              <a
-                href={plugin.author.url}
-                target='_blank'
-                rel='noopener noreferrer'
-              />
-            }
-          >
-            <UserRound aria-hidden='true' />@{plugin.author.login}
-          </Button>
-        ) : (
-          <span className='inline-flex items-center gap-1'>
-            <UserRound className='size-3.5' aria-hidden='true' />@
-            {plugin.author.login}
-          </span>
-        ))}
+      {plugin.author && (
+        <UserAvatarInline
+          user={{ name: `@${plugin.author.login}` }}
+          size='small'
+          href={plugin.author.url}
+          target='_blank'
+        />
+      )}
       {plugin.repo && (
         <Button
           role='link'

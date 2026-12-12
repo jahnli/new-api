@@ -1,3 +1,4 @@
+import { UserAvatarInline } from '@semi-intl/avatar/avatar'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Tag } from 'lucide-react'
 import { useState } from 'react'
@@ -40,6 +41,9 @@ const FEISHU_TEST_RECIPIENTS = [
 const FEISHU_TEST_RECIPIENT_OPTIONS = FEISHU_TEST_RECIPIENTS.map(
   (recipient) => ({
     label: recipient.name,
+    renderLabel: () => (
+      <UserAvatarInline size='small' user={{ name: recipient.name }} />
+    ),
     value: recipient.openId,
     hint: recipient.openId,
   })
@@ -317,7 +321,7 @@ export function SendDialog(props: {
             <div className='border-primary/15 bg-primary/5 space-y-3 rounded-xl border p-4'>
               <div className='flex items-center justify-between gap-3'>
                 {props.message.channel === 'feishu' && (
-                  <div className='flex gap-2'>
+                  <div className='flex flex-wrap gap-2'>
                     {FEISHU_TEST_RECIPIENTS.map((recipient) => {
                       const selected = testRecipientIDs.includes(
                         recipient.openId
@@ -350,7 +354,10 @@ export function SendDialog(props: {
                             setRecipientError('')
                           }}
                         >
-                          {recipient.name}
+                          <UserAvatarInline
+                            size='small'
+                            user={{ name: recipient.name }}
+                          />
                         </Button>
                       )
                     })}

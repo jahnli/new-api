@@ -385,7 +385,6 @@ export function UserSubscriptionsDialog(props: Props) {
           props.user ? (
             <LogUserIdentity
               className='flex-none'
-              nameClassName='min-w-0'
               userId={props.user.id}
               username={props.user.username}
               displayName={props.user.display_name}

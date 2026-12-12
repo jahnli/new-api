@@ -30,7 +30,6 @@ import {
   DataTableColumnHeaderFilter,
 } from '@/components/data-table'
 import { GroupBadge } from '@/components/group-badge'
-import { LongText } from '@/components/long-text'
 import { StatusBadge } from '@/components/status-badge'
 import { TableId } from '@/components/table-id'
 import { Progress } from '@/components/ui/progress'
@@ -139,7 +138,6 @@ export function userNameColumn<T extends UserColumnRow>(
   t: (key: string) => string,
   demoMode: boolean,
   opts?: {
-    usernameClassName?: string
     getUser?: (row: T) => UserProfile | undefined
   }
 ): ColumnDef<T> {
@@ -151,13 +149,7 @@ export function userNameColumn<T extends UserColumnRow>(
       if (!user) {
         return <span className='text-muted-foreground text-sm'>-</span>
       }
-      return (
-        <UserIdentityCell
-          user={user}
-          demoMode={demoMode}
-          usernameClassName={opts?.usernameClassName}
-        />
-      )
+      return <UserIdentityCell user={user} demoMode={demoMode} />
     },
     enableHiding: false,
     size: 170,
@@ -375,7 +367,6 @@ export function userEmploymentOverviewColumn<T extends UserColumnRow>(
         department={row.original.department_name}
         jobLevel={row.original.job_level}
         hireDate={row.original.join_date}
-        departmentText={LongText}
         locale={locale}
       />
     ),
@@ -528,7 +519,6 @@ export interface SharedUserColumnsOptions {
   modelAccessor: string
   /** @deprecated Request counts are no longer displayed in the status column. */
   requestCountAccessor?: string
-  usernameClassName?: string
   groupRatios?: Readonly<Record<string, number>>
 }
 
@@ -555,9 +545,7 @@ export function useSharedUserColumns<T extends UserColumnRow>(
   return useMemo(() => {
     const columns: ColumnDef<T>[] = [
       userIdColumn<T>(t),
-      userNameColumn<T>(t, demoMode, {
-        usernameClassName: opts.usernameClassName,
-      }),
+      userNameColumn<T>(t, demoMode),
       userQuotaColumn<T>(t, externalMode),
       userConsumptionColumn<T>(t, {
         costAccessor: opts.costAccessor,
@@ -604,7 +592,6 @@ export function useSharedUserColumns<T extends UserColumnRow>(
     opts.tokensAccessor,
     opts.requestsAccessor,
     opts.modelAccessor,
-    opts.usernameClassName,
     opts.groupRatios,
   ])
 }

@@ -1,10 +1,9 @@
 /* eslint-disable react-refresh/only-export-components */
 import type { ColumnDef } from '@tanstack/react-table'
 import { ImageOff, Star } from 'lucide-react'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { LongText } from '@/components/long-text'
 import { StatusBadge } from '@/components/status-badge'
 import { TextTooltip } from '@/components/text-tooltip'
 import { Badge } from '@/components/ui/badge'
@@ -14,15 +13,12 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import { getUserInfo } from '@/features/usage-logs/api'
+import { LogUserCell } from '@/features/usage-logs/components/log-user-cell'
 import { ModelBadge } from '@/features/usage-logs/components/model-badge'
 import { getUsageLogChannelDisplay } from '@/features/usage-logs/lib/channel-visibility'
-import { GatewayUserAvatar } from '@/features/users/components/gateway-user-avatar'
-import type { UserColumnRow } from '@/features/users/types'
 import { useDemoMode } from '@/hooks/use-demo-mode'
 import { formatQuotaWithCurrency } from '@/lib/currency'
 import dayjs from '@/lib/dayjs'
-import { getDemoModeUsername } from '@/lib/demo-mode'
 
 import type { ImageAuditItem } from '../types'
 
@@ -35,89 +31,21 @@ export function ImageAuditUserCell(props: {
   item: ImageAuditItem
   demoMode: boolean
 }) {
-  const [userData, setUserData] = useState<UserColumnRow | null>(null)
-  const fetchedUserId = useRef<number | null>(null)
-
-  const profileRequest = useRef<{ id: number; promise: Promise<void> } | null>(
-    null
-  )
-  const handleFetchUser = useCallback(() => {
-    if (profileRequest.current?.id === props.item.user_id) {
-      return profileRequest.current.promise
-    }
-    if (props.demoMode || fetchedUserId.current === props.item.user_id) return
-
-    fetchedUserId.current = props.item.user_id
-    const request = getUserInfo(props.item.user_id).then((response) => {
-      if (!response.success || !response.data) return
-
-      const userInfo = response.data
-      setUserData({
-        id: userInfo.id,
-        username: userInfo.username,
-        display_name: userInfo.display_name || userInfo.username,
-        email: userInfo.email,
-        avatar_url: userInfo.avatar_url,
-        remark: userInfo.remark,
-        quota: userInfo.quota,
-        used_quota: userInfo.used_quota,
-        sub_quota_used: 0,
-        sub_quota_total: 0,
-        request_count: userInfo.request_count,
-        group: userInfo.group || '',
-        status: userInfo.status ?? 1,
-        role: userInfo.role ?? 1,
-        department_name: userInfo.department_name,
-        job_level: userInfo.job_level,
-        job_description: userInfo.job_description,
-        birthday: userInfo.birthday,
-        hometown: userInfo.hometown,
-        ethnicity: userInfo.ethnicity,
-        join_date: userInfo.join_date,
-        job_number: userInfo.job_number,
-        job_title: userInfo.job_title,
-        description: userInfo.description,
-        background_image: userInfo.background_image,
-        company: userInfo.company,
-        mobile: userInfo.mobile,
-        open_id: userInfo.open_id,
-        gender: userInfo.gender,
-      })
-    })
-    profileRequest.current = { id: props.item.user_id, promise: request }
-    return request
-  }, [props.demoMode, props.item.user_id])
-
-  const primaryName = getDemoModeUsername(
-    props.item.display_name || props.item.username || `#${props.item.user_id}`,
-    props.demoMode
-  )
-  const fallbackUser: UserColumnRow = {
-    id: props.item.user_id,
-    username: props.item.username,
-    display_name: primaryName,
-    avatar_url: props.item.avatar_url || undefined,
-    quota: 0,
-    used_quota: 0,
-    sub_quota_used: 0,
-    sub_quota_total: 0,
-    request_count: 0,
-    group: '',
-    status: 1,
-    role: 1,
-  }
-
-  if (props.demoMode) {
-    return <LongText className='max-w-full font-medium'>{primaryName}</LongText>
-  }
-  const user = userData?.id === props.item.user_id ? userData : fallbackUser
   return (
-    <GatewayUserAvatar
-      user={user}
-      size={24}
-      className='w-full'
-      nameClassName='font-medium'
-      onHoverOpen={handleFetchUser}
+    <LogUserCell
+      userId={props.item.user_id}
+      username={props.item.username}
+      displayName={
+        props.item.display_name ||
+        props.item.username ||
+        `#${props.item.user_id}`
+      }
+      avatarUrl={props.item.avatar_url || undefined}
+      demoMode={props.demoMode}
+      width='fluid'
+      linkToChat={false}
+      canFetchUserDetails
+      sensitiveVisible
     />
   )
 }

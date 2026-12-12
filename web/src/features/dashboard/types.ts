@@ -244,7 +244,14 @@ export interface ProcessedChartData {
   totalCountDisplay: string
 }
 
+export interface UserChartProfile {
+  username: string
+  display_name?: string
+  avatar_url?: string
+}
+
 export interface ProcessedUserChartData {
+  rankUsers: UserChartProfile[]
   spec_user_rank: VChartSpec
   spec_user_trend: VChartSpec
 }

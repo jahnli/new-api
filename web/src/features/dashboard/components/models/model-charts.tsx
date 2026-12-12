@@ -4,8 +4,6 @@ import { PieChart as PieChartIcon } from 'lucide-react'
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { LongText } from '@/components/long-text'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { IconBadge } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useThemeCustomization } from '@/context/theme-customization-provider'
@@ -25,10 +23,12 @@ import type {
   ModelAnalyticsChartTab,
   QuotaDataItem,
 } from '@/features/dashboard/types'
-import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
 import { useThemeRadiusPx } from '@/lib/theme-radius'
 import { computeTimeRange, type TimeGranularity } from '@/lib/time'
 import { VCHART_OPTION } from '@/lib/vchart'
+
+import { UserRankChart } from '../users/user-rank-chart'
+import { renderUserTrendTooltip } from '../users/user-rank-tooltip'
 
 let themeManagerPromise: Promise<
   (typeof import('@visactor/vchart'))['ThemeManager']
@@ -79,43 +79,6 @@ interface ModelChartsProps {
   timeGranularity?: TimeGranularity
   defaultChartTab?: ModelAnalyticsChartTab
   canViewUserConsumption: boolean
-}
-
-interface UserRankProfile {
-  username: string
-  displayName?: string
-  avatarUrl?: string
-  totalQuota: number
-}
-
-function getUserRankPrimaryName(user: UserRankProfile): string {
-  return user.displayName || user.username
-}
-
-function UserRankAxisLabel(props: { user: UserRankProfile }) {
-  const primaryName = getUserRankPrimaryName(props.user)
-  const avatarFallback = getUserAvatarFallback(primaryName)
-  const avatarFallbackStyle = getUserAvatarStyle(primaryName)
-  const displayLabel = primaryName
-
-  return (
-    <div className='flex w-full min-w-0 items-center justify-end gap-1'>
-      <Avatar className='size-4.5 shrink-0'>
-        {props.user.avatarUrl ? (
-          <AvatarImage src={props.user.avatarUrl} alt={primaryName} />
-        ) : null}
-        <AvatarFallback
-          className='text-[1px] font-medium text-white'
-          style={avatarFallbackStyle}
-        >
-          {avatarFallback}
-        </AvatarFallback>
-      </Avatar>
-      <LongText className='min-w-0 flex-1 text-right text-xs leading-tight font-medium'>
-        {displayLabel}
-      </LongText>
-    </div>
-  )
 }
 
 export function ModelCharts(props: ModelChartsProps) {
@@ -194,47 +157,14 @@ export function ModelCharts(props: ModelChartsProps) {
     staleTime: 60_000,
   })
 
-  const userRankProfiles = useMemo(() => {
-    const profilesByUsername = new Map<string, UserRankProfile>()
-    const userChartDataSource = userQuotaQuery.data ?? []
-    userChartDataSource.forEach((item) => {
-      const username = item.username || 'unknown'
-      const existingProfile = profilesByUsername.get(username)
-      const nextTotalQuota =
-        (existingProfile?.totalQuota ?? 0) + (Number(item.quota) || 0)
-
-      profilesByUsername.set(username, {
-        username,
-        displayName: existingProfile?.displayName || item.display_name,
-        avatarUrl: existingProfile?.avatarUrl || item.avatar_url,
-        totalQuota: nextTotalQuota,
-      })
-    })
-
-    return [...profilesByUsername.values()]
-      .sort(
-        (leftProfile, rightProfile) =>
-          rightProfile.totalQuota - leftProfile.totalQuota
-      )
-      .slice(0, 10)
-  }, [userQuotaQuery.data])
-
   const userChartData = useMemo(
     () =>
       processUserChartData(
         userQuotaQuery.isLoading ? [] : (userQuotaQuery.data ?? []),
         timeGranularity,
-        t,
-        10,
-        userRankProfiles
+        t
       ),
-    [
-      userQuotaQuery.data,
-      userQuotaQuery.isLoading,
-      timeGranularity,
-      t,
-      userRankProfiles,
-    ]
+    [userQuotaQuery.data, userQuotaQuery.isLoading, timeGranularity, t]
   )
 
   const modelSpecKey = MODEL_CHART_SPEC_KEYS[activeTab]
@@ -307,41 +237,32 @@ export function ModelCharts(props: ModelChartsProps) {
         </div>
       </div>
 
-      <div className='h-[300px] p-1.5 sm:h-96 sm:p-2'>
+      <div
+        className={
+          isUserAnalyticsTab
+            ? 'h-[48rem] p-2 lg:h-[26rem]'
+            : 'h-[300px] p-1.5 sm:h-96 sm:p-2'
+        }
+      >
         {isChartLoading && <Skeleton className='h-full w-full' />}
         {!isChartLoading && isUserAnalyticsTab && activeTab === 'userRank' && (
-          <div className='grid h-full min-h-0 grid-cols-1 gap-3 lg:grid-cols-2'>
-            <div className='border/0 relative min-h-0 rounded-md'>
-              {userRankProfiles.length > 0 ? (
-                <div className='pointer-events-none absolute top-[78px] bottom-8 left-8 z-10 w-[128px] sm:top-[100px]'>
-                  <div className='flex h-full flex-col'>
-                    {userRankProfiles.map((userProfile) => (
-                      <div
-                        key={userProfile.username}
-                        className='flex min-h-0 flex-1 items-center pr-3'
-                      >
-                        <UserRankAxisLabel user={userProfile} />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-              {themeReady ? (
-                <VChart
-                  key={`${chartKey}-rank`}
-                  spec={{
-                    ...userChartData.spec_user_rank,
-                    theme: resolvedTheme === 'dark' ? 'dark' : 'light',
-                    background: 'transparent',
-                  }}
-                  option={VCHART_OPTION}
-                />
-              ) : null}
-            </div>
+          <div className='grid h-full min-h-0 grid-cols-1 grid-rows-2 gap-3 lg:grid-cols-2 lg:grid-rows-1'>
+            {themeReady && (
+              <UserRankChart
+                key={`${chartKey}-rank`}
+                users={userChartData.rankUsers}
+                spec={{
+                  ...userChartData.spec_user_rank,
+                  theme: resolvedTheme === 'dark' ? 'dark' : 'light',
+                  background: 'transparent',
+                }}
+              />
+            )}
             <div className='border/0 min-h-0 rounded-md'>
               {themeReady ? (
                 <VChart
                   key={`${chartKey}-trend`}
+                  tooltipRender={renderUserTrendTooltip}
                   spec={{
                     ...userChartData.spec_user_trend,
                     theme: resolvedTheme === 'dark' ? 'dark' : 'light',

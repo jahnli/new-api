@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { UserAvatarInline } from '@semi-intl/avatar/avatar'
 import type { TFunction } from 'i18next'
 import {
   Route,
@@ -1241,8 +1242,14 @@ export function DetailsDialog(props: DetailsDialogProps) {
                 {t('Operator Admin')}
               </span>
             }
-            value={manageOperator}
-            mono
+            value={
+              <UserAvatarInline
+                size='small'
+                user={{
+                  name: demoMode ? DEMO_MODE_USERNAME_MASK : manageOperator,
+                }}
+              />
+            }
           />
         )}
 

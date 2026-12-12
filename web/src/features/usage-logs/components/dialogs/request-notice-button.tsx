@@ -156,7 +156,6 @@ export function RequestNoticeButton(props: RequestNoticeButtonProps) {
             username={props.user.username}
             displayName={props.user.display_name}
             avatarUrl={props.user.avatar_url}
-            nameClassName='min-w-0 max-w-full shrink'
           />
         }
         emptyPreview={

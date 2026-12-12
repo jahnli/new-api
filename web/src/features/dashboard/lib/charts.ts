@@ -5,16 +5,12 @@ import type {
   QuotaDataItem,
   ProcessedChartData,
   ProcessedUserChartData,
+  UserChartProfile,
 } from '@/features/dashboard/types'
 import { getCurrencyDisplay } from '@/lib/currency'
 import { formatChartTime, type TimeGranularity } from '@/lib/time'
 
 type TFunction = (key: string) => string
-type UserChartProfile = {
-  username: string
-  displayName?: string
-  avatarUrl?: string
-}
 type TooltipLineItem = {
   key: string
   value: string | number
@@ -701,8 +697,7 @@ export function processUserChartData(
   data: QuotaDataItem[],
   timeGranularity: TimeGranularity = 'day',
   t?: TFunction,
-  limit = 10,
-  userProfiles: UserChartProfile[] = []
+  limit = 10
 ): ProcessedUserChartData {
   const tt: TFunction = t ?? ((x) => x)
   const { config } = getCurrencyDisplay()
@@ -722,6 +717,7 @@ export function processUserChartData(
   }
 
   const emptyResult: ProcessedUserChartData = {
+    rankUsers: [],
     spec_user_rank: {
       type: 'bar',
       data: [{ id: 'userRankData', values: [] }],
@@ -759,25 +755,17 @@ export function processUserChartData(
   if (!data || data.length === 0) return emptyResult
 
   const profileByUsername = new Map<string, UserChartProfile>()
-  data.forEach((item) => {
-    const username = item.username || 'unknown'
-    if (profileByUsername.has(username)) return
-    profileByUsername.set(username, {
-      username,
-      displayName: item.display_name,
-      avatarUrl: item.avatar_url,
-    })
-  })
-  userProfiles.forEach((profile) => {
-    if (profile.username) {
-      profileByUsername.set(profile.username, profile)
-    }
-  })
   const userQuotaTotal = new Map<string, number>()
   const userTokenTotal = new Map<string, number>()
 
   data.forEach((item) => {
     const username = item.username || 'unknown'
+    const profile = profileByUsername.get(username)
+    profileByUsername.set(username, {
+      username,
+      display_name: profile?.display_name || item.display_name,
+      avatar_url: profile?.avatar_url || item.avatar_url,
+    })
     userQuotaTotal.set(
       username,
       (userQuotaTotal.get(username) || 0) + (Number(item.quota) || 0)
@@ -798,12 +786,16 @@ export function processUserChartData(
   const topUserSet = new Set(topUsers)
   const totalQuota = sorted.slice(0, limit).reduce((s, [, q]) => s + q, 0)
 
-  const rankValues = sorted.slice(0, limit).map(([username, quota]) => {
-    const profile = profileByUsername.get(username)
+  const rankUsers = topUsers.map(
+    (username) => profileByUsername.get(username) ?? { username }
+  )
+  const rankValues = rankUsers.map((profile) => {
+    const username = profile.username
+    const quota = userQuotaTotal.get(username) ?? 0
     return {
       User: username,
-      displayName: profile?.displayName || '',
-      avatarUrl: profile?.avatarUrl || '',
+      displayName: profile.display_name || '',
+      avatarUrl: profile.avatar_url || '',
       rawQuota: quota,
       Usage: Number((quota / quotaPerUnit).toFixed(2)),
       tokens: userTokenTotal.get(username) || 0,
@@ -814,7 +806,7 @@ export function processUserChartData(
     (acc, user, i) => {
       const userColor = USER_COLORS[i % USER_COLORS.length]
       const profile = profileByUsername.get(user)
-      const displayName = profile?.displayName || user
+      const displayName = profile?.display_name || user
       acc[user] = userColor
       acc[displayName] = userColor
       return acc
@@ -845,89 +837,38 @@ export function processUserChartData(
   const trendValues: Array<{
     Time: string
     User: string
+    username: string
+    avatarUrl?: string
     rawQuota: number
     Usage: number
   }> = []
 
-  const updateUserRankTooltipElement = (
-    tooltipElement: HTMLElement,
-    actualTooltip: {
-      content?: Array<{
-        datum?: Record<string, unknown>
-      }>
-      title?: {
-        datum?: Record<string, unknown>
-      }
-    }
-  ) => {
-    const tooltipDatum =
-      actualTooltip.content?.find((item) => item.datum)?.datum ??
-      actualTooltip.title?.datum
-    const avatarUrl = String(tooltipDatum?.avatarUrl || '')
-    const displayName = String(
-      tooltipDatum?.displayName || tooltipDatum?.User || ''
-    )
-    if (!displayName) return
-
-    const titleElement = tooltipElement.querySelector(
-      '.vchart-tooltip-title, [class*="tooltip-title"]'
-    )
-    if (titleElement) {
-      titleElement.textContent = displayName
-    }
-
-    const existingAvatar = tooltipElement.querySelector(
-      '[data-user-rank-tooltip-avatar="true"]'
-    )
-    if (existingAvatar) {
-      existingAvatar.remove()
-    }
-
-    const contentRow = tooltipElement.querySelector(
-      '.vchart-tooltip-content, [class*="tooltip-content"]'
-    )
-    const insertionTarget = contentRow?.firstElementChild ?? titleElement
-    if (!insertionTarget?.parentElement) return
-
-    const avatarElement = document.createElement(
-      avatarUrl ? 'img' : 'span'
-    ) as HTMLElement
-    avatarElement.dataset.userRankTooltipAvatar = 'true'
-    avatarElement.style.width = '18px'
-    avatarElement.style.height = '18px'
-    avatarElement.style.borderRadius = '9999px'
-    avatarElement.style.marginRight = '6px'
-    avatarElement.style.flexShrink = '0'
-    avatarElement.style.display = 'inline-flex'
-    avatarElement.style.alignItems = 'center'
-    avatarElement.style.justifyContent = 'center'
-    avatarElement.style.verticalAlign = 'middle'
-
-    if (avatarUrl && avatarElement instanceof HTMLImageElement) {
-      avatarElement.src = avatarUrl
-      avatarElement.alt = displayName
-      avatarElement.style.objectFit = 'cover'
-    } else {
-      avatarElement.textContent = displayName.slice(0, 1).toUpperCase()
-      avatarElement.style.background = '#5B8FF9'
-      avatarElement.style.color = '#ffffff'
-      avatarElement.style.fontSize = '10px'
-      avatarElement.style.fontWeight = '600'
-    }
-
-    insertionTarget.parentElement.style.display = 'flex'
-    insertionTarget.parentElement.style.alignItems = 'center'
-    insertionTarget.parentElement.insertBefore(avatarElement, insertionTarget)
+  const rankTooltip = {
+    title: { visible: false },
+    content: [
+      {
+        key: () => tt('Cost'),
+        value: (datum: Record<string, unknown>) =>
+          formatVal(Number(datum.rawQuota) || 0),
+      },
+      {
+        key: () => tt('Tokens Used'),
+        value: (datum: Record<string, unknown>) =>
+          formatTokenAmount(Number(datum.tokens) || 0),
+      },
+    ],
   }
 
   sortedTimePoints.forEach((time) => {
     topUsers.forEach((user) => {
       const q = timeUserMap.get(time)?.get(user) || 0
       const profile = profileByUsername.get(user)
-      const displayName = profile?.displayName || user
+      const displayName = profile?.display_name || user
       trendValues.push({
         Time: time,
         User: displayName,
+        username: user,
+        avatarUrl: profile?.avatar_url,
         rawQuota: q,
         Usage: Number((q / quotaPerUnit).toFixed(2)),
       })
@@ -935,6 +876,7 @@ export function processUserChartData(
   })
 
   return {
+    rankUsers,
     spec_user_rank: {
       type: 'bar',
       data: [{ id: 'userRankData', values: rankValues }],
@@ -966,79 +908,7 @@ export function processUserChartData(
         },
         { orient: 'bottom', type: 'linear', visible: false },
       ],
-      tooltip: {
-        updateElement: updateUserRankTooltipElement,
-        mark: {
-          title: {
-            value: (datum: Record<string, unknown>) =>
-              datum?.displayName || datum?.User,
-          },
-          content: [
-            {
-              key: (datum: Record<string, unknown>) =>
-                datum?.displayName || datum?.User,
-              value: (datum: Record<string, unknown>) =>
-                formatVal(Number(datum?.rawQuota) || 0),
-            },
-            {
-              key: () => 'Token',
-              value: (datum: Record<string, unknown>) =>
-                formatTokenAmount(Number(datum?.tokens) || 0),
-            },
-          ],
-          updateContent: (
-            array: Array<{
-              key: string
-              value: string | number
-              datum?: Record<string, unknown>
-            }>
-          ) => {
-            for (let i = 0; i < array.length; i++) {
-              if (array[i].key === 'Token') continue
-              const rawQuota = array[i].datum?.rawQuota
-              const value =
-                rawQuota === undefined ? array[i].value : Number(rawQuota)
-              array[i].value = formatVal(Number(value) || 0)
-            }
-            return array
-          },
-        },
-        dimension: {
-          title: {
-            value: (datum: Record<string, unknown>) =>
-              datum?.displayName || datum?.User,
-          },
-          content: [
-            {
-              key: (datum: Record<string, unknown>) =>
-                datum?.displayName || datum?.User,
-              value: (datum: Record<string, unknown>) =>
-                formatVal(Number(datum?.rawQuota) || 0),
-            },
-            {
-              key: () => 'Token',
-              value: (datum: Record<string, unknown>) =>
-                formatTokenAmount(Number(datum?.tokens) || 0),
-            },
-          ],
-          updateContent: (
-            array: Array<{
-              key: string
-              value: string | number
-              datum?: Record<string, unknown>
-            }>
-          ) => {
-            for (let i = 0; i < array.length; i++) {
-              if (array[i].key === 'Token') continue
-              const rawQuota = array[i].datum?.rawQuota
-              const value =
-                rawQuota === undefined ? array[i].value : Number(rawQuota)
-              array[i].value = formatVal(Number(value) || 0)
-            }
-            return array
-          },
-        },
-      },
+      tooltip: { mark: rankTooltip, dimension: rankTooltip },
       color: { specified: userColorMap },
       background: { fill: 'transparent' },
       animation: true,

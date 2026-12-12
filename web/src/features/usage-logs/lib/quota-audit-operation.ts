@@ -107,8 +107,17 @@ export function buildQuotaAuditOperation(
     requested = params.to
   }
   const amount = quotaText(requested, t)
-  const fields: { label: string; value: string; copyable?: boolean }[] = [
-    { label: t('Target username'), value: name || t('Not recorded') },
+  const fields: {
+    label: string
+    value: string
+    copyable?: boolean
+    isUsername?: boolean
+  }[] = [
+    {
+      label: t('Target username'),
+      value: name || t('Not recorded'),
+      isUsername: Boolean(name),
+    },
     { label: t('User ID'), value: id || t('Not recorded'), copyable: !!id },
     {
       label: t('Adjustment mode'),

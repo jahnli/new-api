@@ -16,13 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { UserAvatar, UserAvatarInline } from '@semi-intl/avatar/avatar'
 import { DepartmentTreeSelect } from '@semi-intl/avatar/department-tree-select'
 import { useQuery } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import { useFormContext, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
-import { MultiSelect } from '@/components/multi-select'
+import { MultiSelect, type Option } from '@/components/multi-select'
 import { Button } from '@/components/ui/button'
 import {
   FormControl,
@@ -73,12 +74,20 @@ export function UserExtensionFields(props: UserExtensionFieldsProps) {
     enabled: props.open && props.isUpdate && props.externalMode,
   })
   const selectedSalesIDs = useWatch({ control, name: 'sales_user_ids' }) ?? []
-  const salesOptions = (salesQuery.data ?? []).map((sales) => ({
-    value: String(sales.id),
-    label: sales.display_name
-      ? `${sales.display_name} (${sales.username})`
-      : sales.username,
-  }))
+  const salesOptions: Option[] = (salesQuery.data ?? []).map((sales) => {
+    const name = sales.display_name || sales.username
+    const label = name === sales.username ? name : `${name} (${sales.username})`
+    return {
+      value: String(sales.id),
+      label,
+      renderLabel: (placement) =>
+        placement === 'chip' ? (
+          <UserAvatarInline size='small' user={{ name: label }} />
+        ) : (
+          <UserAvatar size='small' user={{ name, userId: sales.username }} />
+        ),
+    }
+  })
   const availableSalesIDs = new Set(salesOptions.map((option) => option.value))
   for (const id of selectedSalesIDs) {
     if (!availableSalesIDs.has(String(id))) {

@@ -10,13 +10,13 @@ import { useTheme } from '@/context/theme-provider'
 import { getUserQuotaDataByUsers } from '@/features/dashboard/api'
 import { DEFAULT_TIME_GRANULARITY } from '@/features/dashboard/constants'
 import { getDefaultDays, processUserChartData } from '@/features/dashboard/lib'
-import type {
-  DashboardFilters,
-  ProcessedUserChartData,
-} from '@/features/dashboard/types'
+import type { DashboardFilters } from '@/features/dashboard/types'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { computeTimeRange } from '@/lib/time'
 import { VCHART_OPTION } from '@/lib/vchart'
+
+import { UserRankChart } from './user-rank-chart'
+import { renderUserTrendTooltip } from './user-rank-tooltip'
 
 let themeManagerPromise: Promise<
   (typeof import('@visactor/vchart'))['ThemeManager']
@@ -25,7 +25,7 @@ let themeManagerPromise: Promise<
 const USER_CHARTS: {
   value: string
   labelKey: string
-  specKey: keyof ProcessedUserChartData
+  specKey: 'spec_user_rank' | 'spec_user_trend'
 }[] = [
   {
     value: 'rank',
@@ -107,7 +107,12 @@ export function UserCharts(props: UserChartsProps) {
   return (
     <div className='grid gap-3'>
       {USER_CHARTS.map((chart) => {
-        const spec = chartData[chart.specKey]
+        const spec = {
+          ...chartData[chart.specKey],
+          theme: resolvedTheme === 'dark' ? 'dark' : 'light',
+          background: 'transparent',
+        }
+        const key = `user-${chart.value}-${topUserLimit}-${resolvedTheme}`
 
         return (
           <div key={chart.value} className='overflow-hidden rounded-lg border'>
@@ -118,23 +123,27 @@ export function UserCharts(props: UserChartsProps) {
               <div className='text-sm font-semibold'>{t(chart.labelKey)}</div>
             </div>
 
-            <div className='h-[300px] p-1.5 sm:h-96 sm:p-2'>
-              {isLoading ? (
-                <Skeleton className='h-full w-full' />
-              ) : (
+            <div className='h-96 p-1.5 sm:p-2'>
+              {isLoading && <Skeleton className='h-full w-full' />}
+              {!isLoading &&
                 themeReady &&
-                spec && (
+                chart.specKey === 'spec_user_rank' && (
+                  <UserRankChart
+                    key={key}
+                    users={chartData.rankUsers}
+                    spec={spec}
+                  />
+                )}
+              {!isLoading &&
+                themeReady &&
+                chart.specKey === 'spec_user_trend' && (
                   <VChart
-                    key={`user-${chart.value}-${topUserLimit}-${resolvedTheme}`}
-                    spec={{
-                      ...spec,
-                      theme: resolvedTheme === 'dark' ? 'dark' : 'light',
-                      background: 'transparent',
-                    }}
+                    key={key}
+                    tooltipRender={renderUserTrendTooltip}
+                    spec={spec}
                     option={VCHART_OPTION}
                   />
-                )
-              )}
+                )}
             </div>
           </div>
         )

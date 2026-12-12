@@ -88,6 +88,16 @@ export default defineConfig(({ envMode }) => {
       template: './index.html',
       favicon: './public/favicon.ico',
     },
+    dev: {
+      // Restart Rspack when Bun updates the installed avatar package.
+      watchFiles: {
+        paths: fileURLToPath(
+          import.meta.resolve('@semi-intl/avatar/package.json')
+        ),
+        events: ['add', 'change'],
+        type: 'restart',
+      },
+    },
     server: {
       host: '0.0.0.0',
       port: 5173,

@@ -134,7 +134,6 @@ export function DepartmentUsersTable(props: DepartmentUsersTableProps) {
     requestsAccessor: 'total_requests',
     modelAccessor: 'common_model',
     requestCountAccessor: 'total_requests',
-    usernameClassName: 'text-muted-foreground/70',
   })
 
   const [statsUser, setStatsUser] = useState<DepartmentUser | null>(null)

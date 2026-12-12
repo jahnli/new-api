@@ -3,6 +3,8 @@ import { BarChart3, PieChart } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { UserRankChart } from '@/features/dashboard/components/users/user-rank-chart'
+import { renderUserRankTooltip } from '@/features/dashboard/components/users/user-rank-tooltip'
 import { toIntlLocale } from '@/i18n/languages'
 import { useChartTheme } from '@/lib/use-chart-theme'
 import { VCHART_OPTION } from '@/lib/vchart'
@@ -52,7 +54,7 @@ export function UserConsumptionCharts(props: UserConsumptionChartsProps) {
       data: [{ values }],
       direction: 'horizontal' as const,
       xField: 'cost',
-      yField: 'name',
+      yField: 'username',
       label: {
         visible: true,
         position: 'outside',
@@ -63,11 +65,8 @@ export function UserConsumptionCharts(props: UserConsumptionChartsProps) {
         {
           orient: 'left',
           type: 'band',
-          label: {
-            style: { fontSize: 11 },
-            formatMethod: (v: string) =>
-              v.length > 10 ? `${v.slice(0, 10)}…` : v,
-          },
+          width: 140,
+          label: { visible: false },
         },
         {
           orient: 'bottom',
@@ -173,7 +172,7 @@ export function UserConsumptionCharts(props: UserConsumptionChartsProps) {
     return null
   }
 
-  const barHeight = Math.max(200, sortedData.length * 34)
+  const barHeight = Math.max(200, sortedData.length * 34 + 48)
 
   return (
     <div className='grid grid-cols-1 md:grid-cols-2'>
@@ -186,10 +185,10 @@ export function UserConsumptionCharts(props: UserConsumptionChartsProps) {
         </div>
         <div className='p-2' style={{ height: barHeight }}>
           {themeReady && (
-            <VChart
+            <UserRankChart
               key={`user-bar-${resolvedTheme}`}
               spec={barSpec}
-              option={VCHART_OPTION}
+              users={sortedData}
             />
           )}
         </div>
@@ -212,6 +211,7 @@ export function UserConsumptionCharts(props: UserConsumptionChartsProps) {
             <VChart
               key={`user-pie-${resolvedTheme}`}
               spec={pieSpec}
+              tooltipRender={renderUserRankTooltip}
               option={VCHART_OPTION}
             />
           )}

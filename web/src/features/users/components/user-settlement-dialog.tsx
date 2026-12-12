@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { UserAvatarInline } from '@semi-intl/avatar/avatar'
 import { useQuery } from '@tanstack/react-query'
 import { FileDown } from 'lucide-react'
 import { useForm, useWatch } from 'react-hook-form'
@@ -218,7 +219,14 @@ export function UserSettlementDialog(props: UserSettlementDialogProps) {
             </div>
             <div className='text-sm'>
               <span className='text-muted-foreground'>{t('Customer')}: </span>
-              {customer || '—'}
+              {customer ? (
+                <UserAvatarInline
+                  size='small'
+                  user={{ name: customer, avatarUrl: props.user.avatar_url }}
+                />
+              ) : (
+                '—'
+              )}
             </div>
             {!customer && (
               <p role='alert' className='text-destructive text-sm'>

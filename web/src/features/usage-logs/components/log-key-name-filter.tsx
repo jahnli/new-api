@@ -1,3 +1,4 @@
+import { UserAvatarInline } from '@semi-intl/avatar/avatar'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -188,14 +189,12 @@ export function LogKeyNameFilter({
                       </span>
                     </TextTooltip>
                     {ownerName && (
-                      <TextTooltip
-                        content={visible ? ownerName : undefined}
-                        onlyWhenOverflow
-                      >
-                        <span className='text-muted-foreground max-w-1/2 min-w-0 truncate text-right'>
-                          {ownerName}
-                        </span>
-                      </TextTooltip>
+                      <span className='max-w-1/2 min-w-0'>
+                        <UserAvatarInline
+                          user={{ name: visible ? ownerName : '••••' }}
+                          size='small'
+                        />
+                      </span>
                     )}
                   </span>
                 </ComboboxItem>

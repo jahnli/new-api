@@ -29,8 +29,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 @import './theme.css';
 @import './theme-presets.css';
-@import '@semi-intl/avatar/styles.css' layer(components);
-@import './semi-intl-avatar.css' layer(components);
+@import '@semi-intl/avatar/styles.css';
 
 @layer base {
   :root {
@@ -185,14 +184,21 @@ For commercial licensing, please contact support@quantumnous.com
   }
 }
 
-/* The shared activity-time component owns its typography. */
+/* Keep the table reset outside components that own their typography. */
 @utility table-cell-typography {
-  & :is(th, td) *:not(:where(.si-activity-time, .si-activity-time *)) {
+  &
+    :is(th, td)
+    *:not(
+      :where(
+        [data-comp^='semi-intl/avatar/'],
+        [data-comp^='semi-intl/avatar/'] *
+      )
+    ) {
     font-family: inherit;
     font-size: inherit;
     font-weight: inherit;
   }
-  & [data-table-text='secondary']:not(:where(.si-activity-time)) {
+  & [data-table-text='secondary']:not([data-comp^='semi-intl/avatar/']) {
     @apply text-xs font-normal;
   }
 }

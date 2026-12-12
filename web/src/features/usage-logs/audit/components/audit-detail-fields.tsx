@@ -18,6 +18,9 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useTranslation } from 'react-i18next'
 
+import { useDemoMode } from '@/hooks/use-demo-mode'
+import { getDemoModeUsername } from '@/lib/demo-mode'
+
 import { DetailRow } from '../../components/dialogs/log-detail-layout'
 import {
   auditFieldLabel,
@@ -28,6 +31,7 @@ import { AuditDetailValue } from './audit-detail-value'
 
 export function AuditDetailFields(props: { fields: AuditDetailField[] }) {
   const { t } = useTranslation()
+  const demoMode = useDemoMode()
   return props.fields.map((field) => {
     const value = field.value
     if (value === null || value === undefined || value === '') return null
@@ -46,6 +50,7 @@ export function AuditDetailFields(props: { fields: AuditDetailField[] }) {
               fields={entries.map(([key, item]) => ({
                 label: auditFieldLabel(key, t),
                 value: item,
+                isUsername: key === 'username' || key === 'target_username',
               }))}
             />
           </div>
@@ -61,7 +66,10 @@ export function AuditDetailFields(props: { fields: AuditDetailField[] }) {
         value={
           <AuditDetailValue
             label={field.label}
-            value={text}
+            value={
+              field.isUsername ? getDemoModeUsername(text, demoMode) : text
+            }
+            isUsername={field.isUsername}
             copyable={field.copyable}
           />
         }

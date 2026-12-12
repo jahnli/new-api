@@ -1,4 +1,5 @@
-import { Activity, AtSign, BarChart3, Mail, WalletCards } from 'lucide-react'
+import { UserAvatar } from '@semi-intl/avatar/avatar'
+import { Activity, BarChart3, Mail, WalletCards } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { StatusBadge } from '@/components/status-badge'
@@ -96,9 +97,16 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
         </div>
         <CardContent className='flex min-w-0 flex-col justify-center gap-7 p-5 md:p-8'>
           <div className='min-w-0 space-y-3'>
-            <h1 className='text-2xl font-semibold tracking-tight wrap-anywhere sm:text-3xl'>
-              {displayName}
-            </h1>
+            <div role='heading' aria-level={1}>
+              <UserAvatar
+                size='large'
+                user={{
+                  name: displayName,
+                  userId: profile.username,
+                  avatarUrl: profile.avatar_url,
+                }}
+              />
+            </div>
             <div className='flex flex-wrap items-center gap-2'>
               <StatusBadge label={roleLabel} variant='info' copyable={false} />
               <StatusBadge
@@ -108,18 +116,12 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
               />
             </div>
 
-            <div className='text-muted-foreground flex flex-col gap-2 text-sm xl:flex-row xl:flex-wrap xl:gap-x-5'>
-              <span className='flex min-w-0 items-start gap-2'>
-                <AtSign aria-hidden='true' className='mt-0.5 size-4 shrink-0' />
-                <span className='wrap-anywhere'>{profile.username}</span>
+            {profile.email && (
+              <span className='text-muted-foreground flex min-w-0 items-start gap-2 text-sm'>
+                <Mail aria-hidden='true' className='mt-0.5 size-4 shrink-0' />
+                <span className='wrap-anywhere'>{profile.email}</span>
               </span>
-              {profile.email && (
-                <span className='flex min-w-0 items-start gap-2'>
-                  <Mail aria-hidden='true' className='mt-0.5 size-4 shrink-0' />
-                  <span className='wrap-anywhere'>{profile.email}</span>
-                </span>
-              )}
-            </div>
+            )}
           </div>
           <div className='border-border/60 grid grid-cols-3 gap-3 border-t pt-5 sm:gap-5'>
             {stats.map((item) => (

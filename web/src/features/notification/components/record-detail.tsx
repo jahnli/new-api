@@ -78,10 +78,7 @@ export function RecordDetail(props: {
           <div className='bg-muted/40 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 rounded-lg px-4 py-3'>
             <LogUserIdentity
               className='min-w-0 basis-64'
-              size='sm'
-              avatarClassName='size-8'
               fetchOnMount
-              nameClassName='min-w-0'
               key={record.user_id}
               userId={record.user_id}
               username={record.sender_name}

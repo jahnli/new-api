@@ -153,15 +153,17 @@ export function AuditLogDetailsDialog(props: { entry: AuditLog }) {
       )}
       {hasOperation && (
         <DetailSection label={t('Operation Audit Info')}>
-          {detail.actor && (
-            <DetailRow label={t('Operator')} value={detail.actor} />
-          )}
-          {detail.actorRole && (
-            <DetailRow label={t('Role')} value={detail.actorRole} />
-          )}
-          {!detail.operation && detail.target && (
-            <DetailRow label={t('Target')} value={detail.target} />
-          )}
+          <AuditDetailFields
+            fields={[
+              { label: t('Operator'), value: detail.actor, isUsername: true },
+              { label: t('Role'), value: detail.actorRole },
+              {
+                label: t('Target'),
+                value: detail.operation ? undefined : detail.target,
+                isUsername: detail.targetIsUser,
+              },
+            ]}
+          />
           {detail.authentication && (
             <DetailRow
               label={t('Authentication Method')}

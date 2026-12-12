@@ -16,13 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { UserAvatar } from '@semi-intl/avatar/avatar'
 import { Link } from '@tanstack/react-router'
 import { X, User, Wallet, LogOut, ShieldCheck } from 'lucide-react'
 import { AnimatePresence, motion, type Variants } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 
 import { SignOutDialog } from '@/components/sign-out-dialog'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import useDialogState from '@/hooks/use-dialog'
@@ -81,7 +81,7 @@ interface MobileUserProfileProps {
 function MobileUserProfile({ user, onNavigate }: MobileUserProfileProps) {
   const { t } = useTranslation()
   const [signOutOpen, setSignOutOpen] = useDialogState()
-  const { displayName, initials, roleLabel } = useUserDisplay(user)
+  const { identity, roleLabel } = useUserDisplay(user)
   const isSecurityVisible = useIsSidebarModuleVisible('/security')
 
   if (!user) return null
@@ -90,29 +90,11 @@ function MobileUserProfile({ user, onNavigate }: MobileUserProfileProps) {
     <>
       {/* User info section - compact style matching navigation */}
       <div className='flex flex-col text-sm'>
-        {/* User header - simplified */}
-        <div className='border-border flex items-center gap-2.5 border-b p-2.5'>
-          <Avatar className='size-9'>
-            {user.avatar_url && (
-              <AvatarImage src={user.avatar_url} alt={`@${displayName}`} />
-            )}
-            <AvatarFallback className='text-xs'>{initials}</AvatarFallback>
-          </Avatar>
-          <div className='flex flex-1 flex-col gap-0.5 overflow-hidden'>
-            <p className='text-foreground truncate font-medium'>
-              {displayName}
-            </p>
-            <div className='flex items-center gap-1.5'>
-              <span className='text-muted-foreground text-xs'>{roleLabel}</span>
-              {user.group && (
-                <>
-                  <span className='text-muted-foreground text-xs'>·</span>
-                  <span className='text-muted-foreground text-xs'>
-                    {String(user.group)}
-                  </span>
-                </>
-              )}
-            </div>
+        <div className='border-border grid min-w-0 gap-1.5 border-b p-2.5'>
+          <UserAvatar user={identity} />
+          <div className='text-muted-foreground text-xs'>
+            {roleLabel}
+            {user.group && ` · ${String(user.group)}`}
           </div>
         </div>
 

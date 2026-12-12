@@ -16,13 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { UserAvatar, UserAvatarInline } from '@semi-intl/avatar/avatar'
 import { useNavigate } from '@tanstack/react-router'
 import { LogOut, Settings, ShieldCheck, User, Wallet } from 'lucide-react'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SignOutDialog } from '@/components/sign-out-dialog'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -34,11 +34,8 @@ import {
 import useDialogState from '@/hooks/use-dialog'
 import { useIsSidebarModuleVisible } from '@/hooks/use-sidebar-config'
 import { useUserDisplay } from '@/hooks/use-user-display'
-import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
-
-const avatarFallbackClassName = 'font-semibold text-white'
 
 export function ProfileDropdown() {
   const { t } = useTranslation()
@@ -59,18 +56,10 @@ export function ProfileDropdown() {
     closeTimerRef.current = setTimeout(() => setMenuOpen(false), 150)
   }, [])
   const user = useAuthStore((state) => state.auth.user)
-  const { displayName, roleLabel, roleIcon } = useUserDisplay(user)
+  const { identity, roleLabel, roleIcon } = useUserDisplay(user)
   const isSuperAdmin = user?.role === ROLE.SUPER_ADMIN
   const isWalletVisible = useIsSidebarModuleVisible('/wallet')
   const isSecurityVisible = useIsSidebarModuleVisible('/security')
-  const avatarName = user?.username || displayName
-  const avatarFallback = getUserAvatarFallback(avatarName)
-  const avatarFallbackStyle = useMemo(
-    () => getUserAvatarStyle(avatarName),
-    [avatarName]
-  )
-
-  const avatarUrl = user?.avatar_url
 
   return (
     <>
@@ -80,51 +69,22 @@ export function ProfileDropdown() {
             render={
               <Button
                 variant='ghost'
-                className='relative flex items-center gap-1.5 p-0 sm:pe-1'
+                className='max-w-7 p-0 sm:max-w-36 sm:pe-1'
               />
             }
           >
-            <Avatar className='size-6'>
-              {avatarUrl && <AvatarImage src={avatarUrl} alt={avatarName} />}
-              <AvatarFallback
-                className={`${avatarFallbackClassName} text-[11px]`}
-                style={avatarFallbackStyle}
-              >
-                {avatarFallback}
-              </AvatarFallback>
-            </Avatar>
-            <span className='text-foreground hidden max-w-[100px] truncate text-sm font-medium sm:inline'>
-              {displayName}
-            </span>
+            <UserAvatarInline user={identity} size='small' />
           </DropdownMenuTrigger>
           <DropdownMenuContent align='end' sideOffset={8} className='w-56'>
             <div
               onMouseEnter={handleMouseEnter}
               onMouseLeave={handleMouseLeave}
             >
-              <div className='flex items-center gap-2 px-1.5 py-1.5'>
-                <Avatar className='size-8'>
-                  {avatarUrl && (
-                    <AvatarImage src={avatarUrl} alt={avatarName} />
-                  )}
-                  <AvatarFallback
-                    className={`${avatarFallbackClassName} text-xs`}
-                    style={avatarFallbackStyle}
-                  >
-                    {avatarFallback}
-                  </AvatarFallback>
-                </Avatar>
-                <div className='flex flex-1 flex-col gap-0.5 overflow-hidden'>
-                  <p className='text-foreground truncate text-sm font-medium'>
-                    {displayName}
-                  </p>
-                  <span className='text-muted-foreground text-xs'>
-                    <span className='relative -top-px text-[13px]'>
-                      {roleIcon}
-                    </span>{' '}
-                    {roleLabel}
-                  </span>
-                </div>
+              <div className='grid min-w-0 gap-1 p-1.5'>
+                <UserAvatar user={identity} />
+                <span className='text-muted-foreground text-xs'>
+                  {roleIcon} {roleLabel}
+                </span>
               </div>
 
               <DropdownMenuSeparator />
