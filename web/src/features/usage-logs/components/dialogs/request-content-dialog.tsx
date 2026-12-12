@@ -24,7 +24,6 @@ import type { UsageLog } from '../../data/schema'
 import type { RequestMessage } from '../../types'
 import { LogUserIdentity } from '../log-user-identity'
 import { parseUserMessages } from '../request-messages-provider'
-import { LOG_DETAILS_DIALOG_CONTENT_HEIGHT } from './log-detail-layout'
 import { RequestLogSummary } from './request-log-summary'
 import { RequestNoticeButton } from './request-notice-button'
 
@@ -86,7 +85,7 @@ export function RequestContentDialog(props: RequestContentDialogProps) {
       forceRenderOverlay
       title={t('Request Content')}
       contentClassName='w-[65vw] max-w-[65vw] sm:max-w-[65vw]'
-      contentHeight={LOG_DETAILS_DIALOG_CONTENT_HEIGHT}
+      contentHeight='min(78dvh, 780px)'
       bodyContainerClassName='overflow-hidden'
       bodyClassName='h-full min-h-0'
     >
