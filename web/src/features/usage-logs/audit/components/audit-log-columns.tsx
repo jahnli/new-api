@@ -69,6 +69,7 @@ export function useAuditLogColumns(
           size: 150,
           cell: ({ row }) => (
             <LogUserCell
+              hoverEntireIdentity
               userId={row.original.user_id}
               username={row.original.username}
               displayName={row.original.display_name}

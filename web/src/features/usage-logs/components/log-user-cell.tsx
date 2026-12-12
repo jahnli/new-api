@@ -17,6 +17,7 @@ interface LogUserCellProps extends Pick<UserAvatarProps, 'size' | 'width'> {
   avatarUrl?: string
   openId?: string
   gender?: number
+  hoverEntireIdentity?: boolean
   canFetchUserDetails?: boolean
   sensitiveVisible: boolean
   demoMode?: boolean
@@ -88,6 +89,7 @@ function LogUserProfileCell(props: LogUserCellProps) {
       }
       target='_blank'
       hoverCard={canFetch}
+      hoverEntireIdentity={props.hoverEntireIdentity}
       onHoverOpen={loadProfile}
     />
   )

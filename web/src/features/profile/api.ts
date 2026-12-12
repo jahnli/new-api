@@ -1,6 +1,11 @@
+import type { UserProfile as UserCardProfile } from '@/features/users/types'
 import { api } from '@/lib/api'
 import type { CustomOAuthBinding } from '@/lib/oauth'
 import { authRequestOptions, authResult } from '@/lib/secure-verification'
+import {
+  createServerError,
+  requireServerSuccess,
+} from '@/lib/server-error-message'
 import type { LoginSession } from '@/stores/auth-store'
 
 import { normalizeUserSettings } from './lib/user-settings'
@@ -23,6 +28,18 @@ import type {
 export async function getUserProfile(): Promise<ApiResponse<UserProfile>> {
   const res = await api.get('/api/user/self')
   return res.data
+}
+
+export async function getSelfProfileCard(
+  signal: AbortSignal
+): Promise<UserCardProfile> {
+  const res = await api.get<ApiResponse<UserCardProfile>>(
+    '/api/user/self/profile-card',
+    { signal }
+  )
+  const response = requireServerSuccess(res.data)
+  if (!response.data) throw createServerError(response)
+  return response.data
 }
 
 /**

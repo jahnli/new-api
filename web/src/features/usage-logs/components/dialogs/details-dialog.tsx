@@ -816,7 +816,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
         <>
           {showUserIdentity && (
             <LogUserIdentity
-              size='sm'
+              size='default'
               className='flex-none'
               userId={props.log.user_id}
               username={demoMode ? '' : props.log.username}

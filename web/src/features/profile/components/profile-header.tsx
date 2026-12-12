@@ -1,4 +1,4 @@
-import { UserAvatar } from '@semi-intl/avatar/avatar'
+import { useQuery } from '@tanstack/react-query'
 import { Activity, BarChart3, Mail, WalletCards } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
@@ -6,11 +6,12 @@ import { StatusBadge } from '@/components/status-badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
+import { GatewayUserAvatar } from '@/features/users/components/gateway-user-avatar'
 import { useExternalMode } from '@/hooks/use-external-mode'
 import { formatQuota, formatRequestCount } from '@/lib/format'
 import { getRoleLabel } from '@/lib/roles'
 
-import { getDisplayName } from '../lib'
+import { getSelfProfileCard } from '../api'
 import type { UserProfile } from '../types'
 import { ProfileLanyard } from './profile-lanyard'
 
@@ -26,6 +27,14 @@ interface ProfileHeaderProps {
 export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
   const { t } = useTranslation()
   const externalMode = useExternalMode()
+  const card = useQuery({
+    queryKey: ['self', 'profile-card', profile?.id, profile?.role],
+    queryFn: ({ signal }) => getSelfProfileCard(signal),
+    enabled: false,
+    gcTime: 0,
+    retry: false,
+    meta: { errorToast: false },
+  })
 
   if (loading) {
     return (
@@ -54,7 +63,6 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
 
   if (!profile) return null
 
-  const displayName = getDisplayName(profile)
   const roleLabel = getRoleLabel(profile.role, externalMode)
   const stats: {
     label: string
@@ -98,12 +106,11 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
         <CardContent className='flex min-w-0 flex-col justify-center gap-7 p-5 md:p-8'>
           <div className='min-w-0 space-y-3'>
             <div role='heading' aria-level={1}>
-              <UserAvatar
+              <GatewayUserAvatar
+                user={card.data?.id === profile.id ? card.data : profile}
                 size='large'
-                user={{
-                  name: displayName,
-                  userId: profile.username,
-                  avatarUrl: profile.avatar_url,
+                onHoverOpen={async () => {
+                  if (!card.data) await card.refetch({ cancelRefetch: false })
                 }}
               />
             </div>

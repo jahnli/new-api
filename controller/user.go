@@ -703,6 +703,40 @@ func GetUser(c *gin.Context) {
 	return
 }
 
+// GetSelfProfileCard keeps directory details out of the shared login and self payloads.
+func GetSelfProfileCard(c *gin.Context) {
+	user, err := model.GetUserById(c.GetInt("id"), false)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	card := gin.H{
+		"id":               user.Id,
+		"username":         user.Username,
+		"display_name":     user.DisplayName,
+		"avatar_url":       user.AvatarUrl,
+		"role":             user.Role,
+		"email":            user.Email,
+		"background_image": user.BackgroundImage,
+		"description":      user.Description,
+		"company":          user.Company,
+		"gender":           user.Gender,
+		"department_name":  user.DepartmentName,
+		"job_level":        user.JobLevel,
+		"join_date":        user.JoinDate,
+		"job_number":       user.JobNumber,
+		"job_title":        user.JobTitle,
+		"job_description":  user.JobDescription,
+	}
+	if c.GetInt("role") == common.RoleRootUser && user.Role == common.RoleRootUser {
+		card["mobile"] = user.Mobile
+		card["birthday"] = user.Birthday
+		card["ethnicity"] = user.Ethnicity
+		card["hometown"] = user.Hometown
+	}
+	common.ApiSuccess(c, card)
+}
+
 func GetSelf(c *gin.Context) {
 	id := c.GetInt("id")
 	userRole := c.GetInt("role")

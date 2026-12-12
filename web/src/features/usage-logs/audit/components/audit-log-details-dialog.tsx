@@ -93,6 +93,8 @@ export function AuditLogDetailsDialog(props: { entry: AuditLog }) {
       bodyClassName='space-y-3'
     >
       <LogUserIdentity
+        size='default'
+        hoverEntireIdentity
         userId={props.entry.user_id}
         username={demoMode ? '' : props.entry.username}
         displayName={

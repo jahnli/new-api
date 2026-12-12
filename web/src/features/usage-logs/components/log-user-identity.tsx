@@ -12,6 +12,7 @@ interface LogUserIdentityProps {
   openId?: string
   gender?: number
   size?: 'sm' | 'default' | 'lg'
+  hoverEntireIdentity?: boolean
   canFetchDetails?: boolean
   fetchOnMount?: boolean
   className?: string
@@ -39,6 +40,7 @@ export function LogUserIdentity(props: LogUserIdentityProps) {
         gender={props.gender}
         width='fluid'
         size={props.size && avatarSizes[props.size]}
+        hoverEntireIdentity={props.hoverEntireIdentity}
         canFetchUserDetails={props.canFetchDetails !== false}
         fetchOnMount={props.fetchOnMount}
         linkToChat={false}

@@ -1,8 +1,10 @@
 import {
   UserAvatar,
+  UserAvatarInline,
   type UserAvatarProps,
   type UserAvatarProfileRole,
 } from '@semi-intl/avatar/avatar'
+import type { PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useExternalMode } from '@/hooks/use-external-mode'
@@ -18,6 +20,7 @@ interface GatewayUserAvatarProps extends Pick<
 > {
   user: UserProfile
   hoverCard?: boolean
+  hoverEntireIdentity?: boolean
 }
 
 const profileRoles: Partial<Record<number, UserAvatarProfileRole>> = {
@@ -25,6 +28,28 @@ const profileRoles: Partial<Record<number, UserAvatarProfileRole>> = {
   [USER_ROLE.BU_BP]: 'bp',
   [USER_ROLE.ADMIN]: 'admin',
   [USER_ROLE.ROOT]: 'root',
+}
+
+// The preview anchors to the trigger鈥檚 top-right corner with an 8px gap.
+// Offset only that box, keeping the visible identity and its hit area in place.
+function positionProfilePreview(event: PointerEvent<HTMLDivElement>): void {
+  const trigger = event.currentTarget
+  if (
+    event.pointerType !== 'mouse' ||
+    trigger.hasAttribute('data-popup-open')
+  ) {
+    return
+  }
+  const bounds = trigger.firstElementChild?.getBoundingClientRect()
+  if (!bounds) return
+  trigger.style.setProperty(
+    '--preview-x',
+    `${event.clientX - bounds.right + 16}px`
+  )
+  trigger.style.setProperty(
+    '--preview-y',
+    `${event.clientY - bounds.top - 16}px`
+  )
 }
 
 export function GatewayUserAvatar(props: GatewayUserAvatarProps) {
@@ -38,46 +63,69 @@ export function GatewayUserAvatar(props: GatewayUserAvatarProps) {
       : profileRoles[user.role]
   const isRoot = useAuthStore((s) => s.auth.user?.role) === USER_ROLE.ROOT
 
+  const avatarProps = {
+    user: {
+      name: primaryName,
+      userId: user.username,
+      avatarUrl: user.avatar_url,
+    },
+    size: props.size,
+    width: props.width,
+    href: props.href,
+    target: props.target,
+  }
+  if (props.hoverCard === false) return <UserAvatar {...avatarProps} />
+
+  const cardProps = {
+    locale: toIntlLocale(i18n.resolvedLanguage || i18n.language),
+    onHoverOpen: props.onHoverOpen,
+    profile: {
+      backgroundUrl: user.background_image,
+      ...avatarProps.user,
+      description: user.description,
+      company: user.company,
+      gender: user.gender,
+      roles: role ? [role] : [],
+      department: user.department_name,
+      jobLevel: user.job_level,
+      hireDate: user.join_date,
+      email: user.email,
+      employeeNumber: user.job_number,
+      jobTitle: user.job_title,
+      jobDescription: user.job_description,
+      remark: user.remark,
+      // Access policy remains with the application; presentation belongs to semi-intl.
+      phone: isRoot ? user.mobile : undefined,
+      birthday: isRoot ? user.birthday : undefined,
+      ethnicity: isRoot ? user.ethnicity : undefined,
+      hometown: isRoot ? user.hometown : undefined,
+    },
+  }
+  if (!props.hoverEntireIdentity) {
+    return <UserAvatar {...avatarProps} {...cardProps} />
+  }
+
+  // Only the inline preview lets renderTrigger replace the whole identity.
   return (
-    <UserAvatar
-      user={{
-        name: primaryName,
-        userId: user.username,
-        avatarUrl: user.avatar_url,
+    <UserAvatarInline
+      user={avatarProps.user}
+      {...cardProps}
+      preview={{
+        side: 'right',
+        renderTrigger: () => (
+          <div
+            className='group/preview pointer-events-none relative top-(--preview-y) left-(--preview-x) w-fit max-w-full min-w-0 outline-none'
+            onPointerEnter={positionProfilePreview}
+            onPointerMove={positionProfilePreview}
+            tabIndex={props.href ? undefined : 0}
+          >
+            <UserAvatar
+              {...avatarProps}
+              className='group-focus-visible/preview:ring-ring pointer-events-auto relative right-(--preview-x) bottom-(--preview-y) rounded-sm group-focus-visible/preview:ring-2'
+            />
+          </div>
+        ),
       }}
-      locale={toIntlLocale(i18n.resolvedLanguage || i18n.language)}
-      size={props.size}
-      width={props.width}
-      href={props.href}
-      target={props.target}
-      profile={
-        props.hoverCard === false
-          ? undefined
-          : {
-              backgroundUrl: user.background_image,
-              avatarUrl: user.avatar_url,
-              name: primaryName,
-              userId: user.username,
-              description: user.description,
-              company: user.company,
-              gender: user.gender,
-              roles: role ? [role] : [],
-              department: user.department_name,
-              jobLevel: user.job_level,
-              hireDate: user.join_date,
-              email: user.email,
-              employeeNumber: user.job_number,
-              jobTitle: user.job_title,
-              jobDescription: user.job_description,
-              remark: user.remark,
-              // Access policy remains with the application; presentation belongs to semi-intl.
-              phone: isRoot ? user.mobile : undefined,
-              birthday: isRoot ? user.birthday : undefined,
-              ethnicity: isRoot ? user.ethnicity : undefined,
-              hometown: isRoot ? user.hometown : undefined,
-            }
-      }
-      onHoverOpen={props.onHoverOpen}
     />
   )
 }
