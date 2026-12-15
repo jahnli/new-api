@@ -191,7 +191,7 @@ export function CommonLogsFilterBar<TData>(
   )
   const { data: userModels, isLoading: userModelsLoading } = useQuery({
     queryKey: ['user-models'],
-    queryFn: getUserModels,
+    queryFn: () => getUserModels(),
     enabled: !isAdmin,
     staleTime: 60_000,
   })

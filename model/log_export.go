@@ -99,11 +99,14 @@ func VisitLogExportRows(ctx context.Context, filter LogExportFilter, visit func(
 		}
 		var row LogExportRow
 		if err := LOG_DB.ScanRows(rows, &row); err != nil {
-			return err
+			return reportDirectDatabaseError(tx, err)
 		}
 		if err := visit(row); err != nil {
 			return err
 		}
 	}
-	return rows.Err()
+	if err := rows.Err(); err != nil {
+		return reportDirectDatabaseError(tx, err)
+	}
+	return nil
 }

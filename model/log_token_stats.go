@@ -112,7 +112,7 @@ func sumNamedLogUsage(tx *gorm.DB, breakdown bool) (Stat, error) {
 	for rows.Next() {
 		var row LogExportRow
 		if err := tx.ScanRows(rows, &row); err != nil {
-			return stat, err
+			return stat, reportDirectDatabaseError(tx, err)
 		}
 		if (row.Quota > 0 && int64(stat.Quota) > math.MaxInt-row.Quota) || (row.Quota < 0 && int64(stat.Quota) < math.MinInt-row.Quota) {
 			return stat, errors.New("total quota exceeds int range")
@@ -135,5 +135,8 @@ func sumNamedLogUsage(tx *gorm.DB, breakdown bool) (Stat, error) {
 			stat.CacheWriteTokens += usage.CacheWrite
 		}
 	}
-	return stat, rows.Err()
+	if err := rows.Err(); err != nil {
+		return stat, reportDirectDatabaseError(tx, err)
+	}
+	return stat, nil
 }

@@ -156,6 +156,9 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (AIGatewayError *
 	}
 
 	usage, AIGatewayError := adaptor.DoResponse(c, httpResp, info)
+	if AIGatewayError == nil {
+		AIGatewayError = WaiveEmptyStreamFailure(c, info)
+	}
 	if AIGatewayError != nil {
 		// reset status code 重置状态码
 		service.ResetStatusCode(AIGatewayError, statusCodeMappingStr)

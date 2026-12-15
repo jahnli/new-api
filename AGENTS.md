@@ -16,7 +16,7 @@ DO NOT send optional commentary
 
 ## 技术栈
 
-- **后端**: Go 1.26（根模块与 `tokenkit/`）、Go 1.25.1（`relaykit/` 与 `pluginkit/`）（以各模块 `go.mod` 为准）、Gin Web 框架、GORM v2 ORM
+- **后端**: Go 1.26（根模块、`tokenkit/` 与 `pluginkit/`）、Go 1.25.1（`relaykit/`）（以各模块 `go.mod` 为准）、Gin Web 框架、GORM v2 ORM
 - **前端**: React 19、TypeScript、Rsbuild 2、TanStack Router/Query/Table、Zustand、Base UI、Tailwind CSS 4
 - **数据库**: 主库 SQLite、MySQL、PostgreSQL（三者必须同时支持）；独立配置的日志库还支持 ClickHouse
 - **缓存**: Redis (go-redis) + 内存缓存

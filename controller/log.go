@@ -137,10 +137,7 @@ func GetLogByKey(c *gin.Context) {
 	}
 	logs, err := model.GetLogByTokenId(tokenId)
 	if err != nil {
-		c.JSON(200, gin.H{
-			"success": false,
-			"message": err.Error(),
-		})
+		common.ApiError(c, err)
 		return
 	}
 	c.JSON(200, gin.H{
@@ -184,8 +181,6 @@ func GetLogsStat(c *gin.Context) {
 }
 
 func GetLogsSelfStat(c *gin.Context) {
-	username := c.GetString("username")
-	logType, _ := strconv.Atoi(c.Query("type"))
 	startTimestamp, _ := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
 	endTimestamp, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
 	if c.GetInt("role") < common.RoleAdminUser {
@@ -204,22 +199,21 @@ func GetLogsSelfStat(c *gin.Context) {
 	modelName := c.Query("model_name")
 	channel := c.Query("channel")
 	group := c.Query("group")
+	userID := c.GetInt("id")
+	if userID <= 0 {
+		common.ApiErrorT(c, "Invalid user ID")
+		return
+	}
 	userCategory := c.Query("user_category")
-	quotaNum, err := model.SumUsedQuota(logType, startTimestamp, endTimestamp, modelName, username, tokenName, channel, group, userCategory, model.LogStatsOptions{
+	stat, err := model.SumUsedQuota(model.LogTypeConsume, startTimestamp, endTimestamp, modelName, "", tokenName, channel, group, userCategory, model.LogStatsOptions{
 		KeyNameFilter:  keyFilter,
 		Context:        c.Request.Context(),
-		UserID:         c.GetInt("id"),
+		UserID:         userID,
 		TokenBreakdown: c.Query("token_breakdown") == "true",
 	})
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	//tokenNum := model.SumUsedToken(logType, startTimestamp, endTimestamp, modelName, username, tokenName)
-	c.JSON(200, gin.H{
-		"success": true,
-		"message": "",
-		"data":    quotaNum,
-	})
-	return
+	common.ApiSuccess(c, stat)
 }

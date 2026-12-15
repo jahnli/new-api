@@ -72,6 +72,9 @@ func ResponsesHelper(c *gin.Context, info *relaycommon.RelayInfo) (AIGatewayErro
 	}
 
 	usage, AIGatewayError := adaptor.DoResponse(c, httpResp, info)
+	if AIGatewayError == nil {
+		AIGatewayError = WaiveEmptyStreamFailure(c, info)
+	}
 	if AIGatewayError != nil {
 		// reset status code 重置状态码
 		service.ResetStatusCode(AIGatewayError, statusCodeMappingStr)

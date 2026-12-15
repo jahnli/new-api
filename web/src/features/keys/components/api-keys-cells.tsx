@@ -3,12 +3,15 @@ import {
   Copy,
   Loader2,
   ArrowRightLeft,
+  ExternalLink,
   ChevronDown,
   Bird,
 } from 'lucide-react'
 import { useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { BadgeCell } from '@/components/data-table'
 import { MaskedValueTrigger } from '@/components/masked-value-display'
 import { StatusBadge } from '@/components/status-badge'
@@ -31,8 +34,13 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { useChatPresets } from '@/features/chat/hooks/use-chat-presets'
+import { useStatus } from '@/hooks/use-status'
+import { getUserModels } from '@/lib/api'
 import { copyToClipboard } from '@/lib/copy-to-clipboard'
+import { useAuthStore } from '@/stores/auth-store'
 
+import { buildAstrLinkImportUrl, getAstrLinkModelGroups } from '../lib'
 import type { ApiKey } from '../types'
 import { useApiKeys } from './api-keys-provider'
 
@@ -252,6 +260,99 @@ export function QuickImportCell({ apiKey }: { apiKey: ApiKey }) {
     setOpen,
   } = useApiKeys()
 
+  const { status } = useStatus()
+  const { serverAddress } = useChatPresets()
+  const userGroup = useAuthStore((s) => s.auth.user?.group) ?? ''
+  const [confirmAstrLink, setConfirmAstrLink] = useState(false)
+  const [isOpeningAstrLink, setIsOpeningAstrLink] = useState(false)
+  const systemName =
+    (typeof status?.system_name === 'string' && status.system_name) ||
+    (typeof status?.data?.system_name === 'string' &&
+      status.data.system_name) ||
+    ''
+
+  const handleOpenAstrLink = useCallback(async () => {
+    if (isOpeningAstrLink) return
+    setConfirmAstrLink(false)
+    setIsOpeningAstrLink(true)
+    try {
+      const hasExplicitLimits =
+        apiKey.model_limits_enabled &&
+        Boolean(apiKey.model_limits?.split(',').some((item) => item.trim()))
+
+      let modelsPromise: Promise<string[]>
+      if (hasExplicitLimits) {
+        modelsPromise = Promise.resolve([])
+      } else {
+        const groups = getAstrLinkModelGroups({
+          tokenGroup: apiKey.group,
+          autoGroups: apiKey.auto_groups,
+          userGroup,
+        })
+        const request =
+          groups === null
+            ? getUserModels().then((res) => [res])
+            : Promise.all(groups.map((group) => getUserModels(group)))
+        modelsPromise = request
+          .then((results) =>
+            results.flatMap((res) =>
+              res.success && Array.isArray(res.data) ? res.data : []
+            )
+          )
+          .catch(() => [])
+      }
+
+      const [realKey, fetchedModels] = await Promise.all([
+        resolveRealKey(apiKey.id),
+        modelsPromise,
+      ])
+      if (!realKey) return
+
+      const fallbackOrigin =
+        typeof window !== 'undefined' ? window.location.origin : undefined
+      const astrLinkUrl = buildAstrLinkImportUrl({
+        serverAddress,
+        apiKey: realKey,
+        systemName,
+        tokenName: apiKey.name,
+        models: fetchedModels,
+        modelLimitsEnabled: apiKey.model_limits_enabled,
+        modelLimits: apiKey.model_limits,
+        fallbackOrigin,
+      })
+
+      if (!astrLinkUrl) {
+        toast.error(
+          t('Invalid AstrLink import link. Please contact your administrator.')
+        )
+        return
+      }
+
+      if (typeof window === 'undefined') return
+
+      try {
+        window.open(astrLinkUrl, '_blank', 'noopener,noreferrer')
+      } catch {
+        window.location.href = astrLinkUrl
+      }
+    } finally {
+      setIsOpeningAstrLink(false)
+    }
+  }, [
+    isOpeningAstrLink,
+    resolveRealKey,
+    apiKey.id,
+    apiKey.name,
+    apiKey.group,
+    apiKey.auto_groups,
+    apiKey.model_limits_enabled,
+    apiKey.model_limits,
+    userGroup,
+    serverAddress,
+    systemName,
+    t,
+  ])
+
   async function openImportDialog(target: 'cc-switch' | 'magpie') {
     const realKey = await resolveRealKey(apiKey.id)
     if (!realKey) return
@@ -261,39 +362,59 @@ export function QuickImportCell({ apiKey }: { apiKey: ApiKey }) {
   }
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            variant='outline'
-            size='sm'
-            className='h-7 gap-1 px-2 text-xs'
-          />
-        }
-      >
-        {t('Quick Import')}
-        <ChevronDown className='size-3 opacity-60' />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align='start' className='w-[160px]'>
-        <DropdownMenuItem
-          disabled={loadingKeys[apiKey.id]}
-          onClick={() => void openImportDialog('cc-switch')}
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant='outline'
+              size='sm'
+              className='h-7 gap-1 px-2 text-xs'
+            />
+          }
         >
-          {t('CC Switch')}
-          <DropdownMenuShortcut>
-            <ArrowRightLeft size={14} />
-          </DropdownMenuShortcut>
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          disabled={loadingKeys[apiKey.id]}
-          onClick={() => void openImportDialog('magpie')}
-        >
-          {t('Magpie')}
-          <DropdownMenuShortcut>
-            <Bird size={14} />
-          </DropdownMenuShortcut>
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          {t('Quick Import')}
+          <ChevronDown className='size-3 opacity-60' />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align='start' className='w-[160px]'>
+          <DropdownMenuItem
+            disabled={loadingKeys[apiKey.id]}
+            onClick={() => void openImportDialog('cc-switch')}
+          >
+            {t('CC Switch')}
+            <DropdownMenuShortcut>
+              <ArrowRightLeft size={14} />
+            </DropdownMenuShortcut>
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={loadingKeys[apiKey.id]}
+            onClick={() => void openImportDialog('magpie')}
+          >
+            {t('Magpie')}
+            <DropdownMenuShortcut>
+              <Bird size={14} />
+            </DropdownMenuShortcut>
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={loadingKeys[apiKey.id] || isOpeningAstrLink}
+            onClick={() => setConfirmAstrLink(true)}
+          >
+            {t('AstrLink')}
+            <DropdownMenuShortcut>
+              <ExternalLink size={14} aria-hidden='true' />
+            </DropdownMenuShortcut>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <ConfirmDialog
+        open={confirmAstrLink}
+        onOpenChange={setConfirmAstrLink}
+        title={t('AstrLink')}
+        desc={t(
+          'This sends your full API key to the app that handles AstrLink links on this device. Continue only if you trust that app.'
+        )}
+        handleConfirm={handleOpenAstrLink}
+      />
+    </>
   )
 }

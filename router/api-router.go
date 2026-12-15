@@ -88,7 +88,7 @@ func SetApiRouter(router *gin.Engine) {
 			imageStudioRoute.DELETE("/generations/:id", controller.DeleteImageStudioGeneration)
 			imageStudioRoute.DELETE("/generations", controller.ClearImageStudioGenerations)
 		}
-		apiRouter.GET("/verification", middleware.EmailVerificationRateLimit(), middleware.TurnstileCheck(), controller.SendEmailVerification)
+		apiRouter.GET("/verification", middleware.DisableCache(), middleware.EmailVerificationRateLimit(), middleware.TurnstileCheck(), controller.SendEmailVerification)
 		// OAuth routes - specific routes must come before :provider wildcard
 		apiRouter.POST("/oauth/oidc/backchannel-logout", middleware.CriticalRateLimit(), middleware.DisableCache(), controller.OIDCBackchannelLogout)
 		apiRouter.POST("/oauth/oidc/silent", middleware.BrowserOriginGuard(), middleware.CriticalRateLimit(), middleware.DisableCache(), anonymousRequestBodyLimit, controller.CompleteSilentOIDCLogin)

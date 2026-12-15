@@ -29,69 +29,51 @@ type EmailAttachment struct {
 
 var ErrSMTPDeliveryUnknown = errors.New("SMTP delivery outcome is unknown")
 
+// A delivery must use the same server, TLS policy and credentials throughout,
+// even if the administrator edits the mail settings during the handshake.
+type smtpSettings struct {
+	systemName         string
+	server             string
+	port               int
+	from               string
+	username           string
+	password           string
+	implicitTLS        bool
+	startTLS           bool
+	insecureSkipVerify bool
+	forceLogin         bool
+}
+
+func smtpSettingsSnapshot() smtpSettings {
+	OptionMapRWMutex.RLock()
+	defer OptionMapRWMutex.RUnlock()
+	return smtpSettings{
+		systemName:         SystemName,
+		server:             SMTPServer,
+		port:               SMTPPort,
+		from:               SMTPFrom,
+		username:           SMTPAccount,
+		password:           SMTPToken,
+		implicitTLS:        SMTPSSLEnabled || (SMTPPort == 465 && !SMTPStartTLSEnabled),
+		startTLS:           SMTPStartTLSEnabled,
+		insecureSkipVerify: SMTPInsecureSkipVerify,
+		forceLogin:         SMTPForceAuthLogin,
+	}
+}
+
 func generateMessageID(from string) (string, error) {
-	split := strings.Split(from, "@")
-	if len(split) < 2 {
+	_, domain, ok := strings.Cut(from, "@")
+	if !ok {
 		return "", fmt.Errorf("invalid SMTP account")
 	}
-	domain := split[1]
 	return fmt.Sprintf("<%d.%s@%s>", time.Now().UnixNano(), GetRandomString(12), domain), nil
 }
 
-func shouldUseSMTPLoginAuth() bool {
-	if SMTPForceAuthLogin {
-		return true
-	}
-	return isOutlookServer(SMTPAccount) || slices.Contains(EmailLoginAuthServerList, SMTPServer)
-}
-
-func getSMTPAuth() smtp.Auth {
-	return AutoSMTPAuth(SMTPAccount, SMTPToken)
-}
-
-func shouldAuthenticateSMTP() bool {
-	return SMTPAccount != "" && SMTPToken != ""
-}
-
-func smtpTLSConfig() *tls.Config {
+func (s smtpSettings) tlsConfig() *tls.Config {
 	return &tls.Config{
-		ServerName:         SMTPServer,
-		InsecureSkipVerify: SMTPInsecureSkipVerify, // #nosec G402 -- admin-controlled SMTP compatibility option.
+		ServerName:         s.server,
+		InsecureSkipVerify: s.insecureSkipVerify, // #nosec G402 -- admin-controlled SMTP compatibility option.
 	}
-}
-
-func newSMTPClient(addr string) (*smtp.Client, error) {
-	if SMTPSSLEnabled || (SMTPPort == 465 && !SMTPStartTLSEnabled) {
-		conn, err := tls.Dial("tcp", addr, smtpTLSConfig())
-		if err != nil {
-			return nil, err
-		}
-		client, err := smtp.NewClient(conn, SMTPServer)
-		if err != nil {
-			_ = conn.Close()
-			return nil, err
-		}
-		return client, nil
-	}
-
-	client, err := smtp.Dial(addr)
-	if err != nil {
-		return nil, err
-	}
-
-	if SMTPStartTLSEnabled {
-		startTLSSupported, _ := client.Extension("STARTTLS")
-		if !startTLSSupported {
-			_ = client.Close()
-			return nil, fmt.Errorf("SMTP server does not support STARTTLS")
-		}
-		if err := client.StartTLS(smtpTLSConfig()); err != nil {
-			_ = client.Close()
-			return nil, err
-		}
-	}
-
-	return client, nil
 }
 
 func SendEmail(subject string, receiver string, content string) error {
@@ -103,16 +85,19 @@ func SendEmailWithContext(ctx context.Context, subject, receiver, content string
 	provider := OptionMap["EmailProvider"]
 	resendKey := OptionMap["ResendApiKey"]
 	resendFrom := OptionMap["ResendFrom"]
+	systemName := SystemName
 	OptionMapRWMutex.RUnlock()
 	// One selector controls delivery. Never fall back to a second provider:
 	// a failed response does not prove that the first provider did not send.
 	switch provider {
 	case "resend":
-		return sendResendEmail(resendKey, resendFrom, subject, receiver, content)
+		return sendResendEmail(resendKey, resendFrom, systemName, subject, receiver, content)
 	case "", "smtp": // Preserve existing installations without a selector.
 	default:
 		return NewMessage("Email sending method must be SMTP or Resend")
 	}
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
 	_, err := SendNotificationEmail(ctx, subject, receiver, content, nil)
 	return err
 }
@@ -129,10 +114,11 @@ func SendNotificationEmail(ctx context.Context, subject, receiver, content strin
 	if metadata.Purpose == "" {
 		metadata.Purpose = "unclassified"
 	}
-	from := SMTPFrom
-	if from == "" {
-		from = SMTPAccount
+	s := smtpSettingsSnapshot()
+	if s.from == "" {
+		s.from = s.username
 	}
+	from := s.from
 	recipients := strings.Split(receiver, ";")
 	for i := range recipients {
 		recipients[i] = strings.TrimSpace(recipients[i])
@@ -147,13 +133,13 @@ func SendNotificationEmail(ctx context.Context, subject, receiver, content strin
 		Subject: SMTPAuditText(subject, 512), Recipient: SMTPAuditText(strings.Join(recipients, ";"), 16000), Sender: SMTPAuditText(from, 320),
 		UserID: metadata.UserID, ActorID: metadata.ActorID, RequestID: SMTPAuditText(metadata.RequestID, 64),
 		NotificationID: metadata.NotificationID, DeliveryID: metadata.DeliveryID, Attempt: max(1, metadata.Attempt),
-		IsTest: metadata.IsTest, Server: SMTPAuditText(SMTPServer, 255), Port: SMTPPort,
-		TLSMode: "plain", AuthEnabled: shouldAuthenticateSMTP(), InsecureSkipVerify: SMTPInsecureSkipVerify,
+		IsTest: metadata.IsTest, Server: SMTPAuditText(s.server, 255), Port: s.port,
+		TLSMode: "plain", AuthEnabled: s.username != "" && s.password != "", InsecureSkipVerify: s.insecureSkipVerify,
 		AttachmentCount: len(attachments), InstanceID: SMTPAuditText(NodeName, 255),
 	}}
-	if SMTPSSLEnabled || (SMTPPort == 465 && !SMTPStartTLSEnabled) {
+	if s.implicitTLS {
 		trace.record.TLSMode = "implicit_tls"
-	} else if SMTPStartTLSEnabled {
+	} else if s.startTLS {
 		trace.record.TLSMode = "starttls"
 	}
 	for _, attachment := range attachments {
@@ -187,7 +173,7 @@ func SendNotificationEmail(ctx context.Context, subject, receiver, content strin
 	var message []byte
 	err := smtpAuditStep(ctx, "build", func() error {
 		var err error
-		message, err = buildHTMLMessage(subject, receiver, content, attachments)
+		message, err = s.buildHTMLMessage(subject, receiver, content, attachments)
 		return err
 	})
 	completed = true
@@ -203,7 +189,7 @@ func SendNotificationEmail(ctx context.Context, subject, receiver, content strin
 	id = parsed.Header.Get("Message-ID")
 	trace.record.MessageID = SMTPAuditText(id, 512)
 	completed = false
-	if err := sendSMTPMessageContext(ctx, receiver, message); err != nil {
+	if err := s.sendSMTPMessageContext(ctx, receiver, message); err != nil {
 		completed = true
 		return "", err
 	}
@@ -211,26 +197,23 @@ func SendNotificationEmail(ctx context.Context, subject, receiver, content strin
 	return id, nil
 }
 
-func buildHTMLMessage(subject string, receiver string, content string, attachments []EmailAttachment) ([]byte, error) {
-	from := SMTPFrom
-	if from == "" { // for compatibility
-		from = SMTPAccount
-	}
-	if SMTPServer == "" && SMTPAccount == "" {
+func (s smtpSettings) buildHTMLMessage(subject string, receiver string, content string, attachments []EmailAttachment) ([]byte, error) {
+	from := s.from
+	if s.server == "" && s.username == "" {
 		return nil, NewMessage("SMTP server is not configured")
 	}
 	id, err := generateMessageID(from)
 	if err != nil {
 		return nil, err
 	}
-	if strings.ContainsAny(subject, "\r\n") || strings.ContainsAny(receiver, "\r\n") || strings.ContainsAny(SystemName, "\r\n") {
+	if strings.ContainsAny(subject, "\r\n") || strings.ContainsAny(receiver, "\r\n") || strings.ContainsAny(s.systemName, "\r\n") {
 		return nil, fmt.Errorf("invalid email header")
 	}
 	fromAddress, err := mail.ParseAddress(from)
 	if err != nil || fromAddress.Address != from {
 		return nil, fmt.Errorf("invalid sender address")
 	}
-	for _, address := range strings.Split(receiver, ";") {
+	for address := range strings.SplitSeq(receiver, ";") {
 		if _, err := mail.ParseAddress(strings.TrimSpace(address)); err != nil {
 			return nil, fmt.Errorf("invalid receiver address: %w", err)
 		}
@@ -246,7 +229,7 @@ func buildHTMLMessage(subject string, receiver string, content string, attachmen
 	}
 
 	encodedSubject := fmt.Sprintf("=?UTF-8?B?%s?=", base64.StdEncoding.EncodeToString([]byte(subject)))
-	formattedFrom := (&mail.Address{Name: SystemName, Address: from}).String()
+	formattedFrom := (&mail.Address{Name: s.systemName, Address: from}).String()
 	header := fmt.Sprintf("To: %s\r\n"+
 		"From: %s\r\n"+
 		"Subject: %s\r\n"+
@@ -313,21 +296,14 @@ func buildHTMLMessage(subject string, receiver string, content string, attachmen
 	return body.Bytes(), nil
 }
 
-func sendSMTPMessage(receiver string, mail []byte) error {
-	return sendSMTPMessageContext(context.Background(), receiver, mail)
-}
-
-func sendSMTPMessageContext(ctx context.Context, receiver string, mail []byte) error {
-	from := SMTPFrom
-	if from == "" {
-		from = SMTPAccount
-	}
-	auth := getSMTPAuth()
-	addr := net.JoinHostPort(SMTPServer, fmt.Sprint(SMTPPort))
+func (s smtpSettings) sendSMTPMessageContext(ctx context.Context, receiver string, mail []byte) error {
+	from := s.from
+	auth := &smtpAutoAuth{smtpSettings: s}
+	addr := net.JoinHostPort(s.server, fmt.Sprint(s.port))
 	to := strings.Split(receiver, ";")
 	var err error
 	// The shared public send entry supplies a deadline for all callers.
-	client, err := newSMTPClientWithContext(ctx, addr)
+	client, err := s.newClient(ctx, addr)
 	if err != nil {
 		return err
 	}
@@ -337,7 +313,7 @@ func sendSMTPMessageContext(ctx context.Context, receiver string, mail []byte) e
 		trace.record.TLSVersion = tls.VersionName(state.Version)
 		trace.record.TLSCipher = tls.CipherSuiteName(state.CipherSuite)
 	}
-	if shouldAuthenticateSMTP() {
+	if s.username != "" && s.password != "" {
 		if err = smtpAuditStep(ctx, "auth", func() error { return client.Auth(auth) }); err != nil {
 			return err
 		}
@@ -389,10 +365,7 @@ func sendSMTPMessageContext(ctx context.Context, receiver string, mail []byte) e
 	return nil
 }
 
-func newSMTPClientWithContext(ctx context.Context, addr string) (*smtp.Client, error) {
-	if ctx.Done() == nil {
-		return newSMTPClient(addr)
-	}
+func (s smtpSettings) newClient(ctx context.Context, addr string) (*smtp.Client, error) {
 	var conn net.Conn
 	err := smtpAuditStep(ctx, "connect", func() error {
 		var err error
@@ -411,8 +384,8 @@ func newSMTPClientWithContext(ctx context.Context, addr string) (*smtp.Client, e
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	wrapped := &notificationSMTPConn{Conn: conn, stop: stop}
 	var transport net.Conn = wrapped
-	if SMTPSSLEnabled || (SMTPPort == 465 && !SMTPStartTLSEnabled) {
-		tlsConn := tls.Client(wrapped, smtpTLSConfig())
+	if s.implicitTLS {
+		tlsConn := tls.Client(wrapped, s.tlsConfig())
 		if err := smtpAuditStep(ctx, "tls", func() error { return tlsConn.HandshakeContext(ctx) }); err != nil {
 			_ = wrapped.Close()
 			return nil, err
@@ -422,19 +395,19 @@ func newSMTPClientWithContext(ctx context.Context, addr string) (*smtp.Client, e
 	var client *smtp.Client
 	err = smtpAuditStep(ctx, "greeting", func() error {
 		var err error
-		client, err = smtp.NewClient(transport, SMTPServer)
+		client, err = smtp.NewClient(transport, s.server)
 		return err
 	})
 	if err != nil {
 		_ = transport.Close()
 		return nil, err
 	}
-	if SMTPStartTLSEnabled && !SMTPSSLEnabled {
+	if s.startTLS && !s.implicitTLS {
 		if err := smtpAuditStep(ctx, "starttls", func() error {
 			if supported, _ := client.Extension("STARTTLS"); !supported {
 				return fmt.Errorf("SMTP server does not support STARTTLS")
 			}
-			return client.StartTLS(smtpTLSConfig())
+			return client.StartTLS(s.tlsConfig())
 		}); err != nil {
 			_ = client.Close()
 			return nil, err
