@@ -1,6 +1,6 @@
 # 使用日志、请求内容与审计
 
-**日期**: 2026-11-28
+**日期**: 2026-12-15
 
 ## 日志查询与身份
 
@@ -9,7 +9,8 @@
 - 使用与审计保存原始 User-Agent，最多 512 个 Unicode 字符；新审计只写顶层字段，旧重复元数据兼容读取，错误日志同步记录客户端信息，仅影响新记录。
 - 普通日志支持时间、类型、角色、用户、分组、渠道、请求及上游请求 ID 筛选。模型可多选或自定义，逗号多值作 OR 匹配；渠道可搜索下拉，启用、优先级及权重排序，后端兼容 ID 精确和名称不区分大小写包含匹配。
 - 渠道位于主筛选，请求 ID 位于默认收起的高级筛选；保留手动展开，不显示条件数徽章。普通日志中，管理员的「全部 / 仅自己」切换位于桌面筛选栏顶部右侧，紧邻「展开 / 收起」按钮，收起高级筛选时仍可切换。移动端在筛选抽屉中切换。日志类型分页独立，默认每页 10 条，详情固定右侧。
-- 渠道、重试链和分组倍率等敏感详情仅超级管理员可见；订阅消费金额及来源持续展示，保留工具附加费标记。模型映射悬停显示；模型下方的请求处理标记直接显示「已处理 · 插件名称」，多个名称去重后合并显示，长名称可悬停查看完整内容。
+- 渠道、重试链和分组倍率等敏感详情仅超级管理员可见；订阅消费金额及来源持续展示，保留工具附加费标记。模型下方的请求处理标记直接显示「已处理 · 插件名称」，多个名称去重后合并显示，长名称可悬停查看完整内容。
+- 超级管理员可在安全审计设置的「使用日志」中切换「显示模型映射详情」（`audit_setting.show_model_mapping_details`）。默认开启，旧版状态接口未返回该字段时也按开启处理。桌面端悬停模型、移动端点按模型可查看可用的请求模型、上游请求模型和响应模型。关闭后保留模型名称，隐藏映射详情和响应模型不一致提示。开关仅影响列表展示，日志记录和接口返回的模型数据不变。
 - 桌面消费与错误日志在客户端列显示传输协议，移动端在状态旁显示；日志详情以独立「请求协议」行放在响应时间下方，请求内容弹框放在右侧「请求信息」的 IP 地址下方，请求 ID 旁不再显示协议。请求 ID 以 `-ws-数字` 结尾或请求路径为 `/v1/realtime` 时显示 `WS`，支持悬停和键盘聚焦查看 WebSocket 全称；其他请求有路径时显示 `HTTP`，缺少路径且请求 ID 无 WebSocket 后缀时隐藏协议行及标记。
 
 ## Token 汇总与导出
@@ -54,6 +55,7 @@
 
 ## 主要入口
 
+- `web/src/features/system-settings/security/audit-section.tsx` 保存模型映射展示选项，`controller/misc.go` 通过站点状态下发。`web/src/features/usage-logs/components/` 下的 `model-badge.tsx` 和 `common-log-mobile-card.tsx` 控制桌面与移动端展示。
 - `model/log_key_filter.go` 生成候选并按历史名称匹配日志。`router/api-router.go`、`middleware/access_token_routes.go` 和 `controller/log.go` 分别接入全部与个人范围的候选查询。
 - `web/src/features/usage-logs/components/log-key-name-filter.tsx` 与 `web/src/components/ui/combobox-input.tsx` 支持候选选择和自由输入。`web/src/routes/_authenticated/usage-logs/$section.tsx` 校验可恢复的密钥名称、所属用户 ID 与用户名。
 - `web/src/features/usage-logs/` 下的 `api.ts`、`types.ts`、`lib/filter.ts` 与 `lib/utils.ts` 传递候选与查询参数，`components/common-logs-stats.tsx` 和 `components/usage-logs-table.tsx` 应用当前筛选及查看范围。七种界面语言均提供「API 密钥名称」标签。

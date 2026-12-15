@@ -26,6 +26,7 @@ export interface SystemConfig {
   footerHtml?: string
   demoSiteEnabled?: boolean
   displayTokenStatEnabled?: boolean
+  showModelMappingDetails?: boolean
   currency: CurrencyConfig
 }
 

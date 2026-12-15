@@ -33,6 +33,7 @@ import { DEMO_MODE_MASK } from '@/lib/demo-mode'
 import { formatLogQuota, formatTimestampToDate } from '@/lib/format'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import type { UsageLog } from '../data/schema'
 import { formatModelName, logTokenName, parseLogOther } from '../lib/format'
@@ -79,6 +80,9 @@ export function CommonLogMobileCard<TData>(props: {
   const displayable = isDisplayableLogType(log.type)
   const timing = isTimingLogType(log.type)
   const model = formatModelName(log)
+  const showModelMappingDetails = useSystemConfigStore(
+    (state) => state.config.showModelMappingDetails !== false
+  )
   const config = getLogTypeConfig(log.type)
   const group = log.group || other?.group || ''
   const groupRatio =
@@ -133,6 +137,7 @@ export function CommonLogMobileCard<TData>(props: {
   const selected = selectedField ? fields[selectedField] : undefined
   const activeField =
     selected?.visible &&
+    (selectedField !== 'model' || showModelMappingDetails) &&
     (!selected.sensitive || sensitiveVisible) &&
     !(demoMode && selectedField === 'cost')
       ? selected

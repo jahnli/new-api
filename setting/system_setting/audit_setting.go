@@ -23,6 +23,8 @@ const MaxImageStudioMaxHistory = 1000
 // AuditSetting 安全审计配置
 type AuditSetting struct {
 	OffHours OffHoursAuditSetting `json:"off_hours"`
+	// ShowModelMappingDetails 仅控制使用日志模型列的详情展示。
+	ShowModelMappingDetails bool `json:"show_model_mapping_details"`
 	// ImageStudio 统一控制在线生图历史、API 生图自动保存及管理员审计查询。
 	// 关闭时保留已有记录，不影响消费日志或计费。
 	ImageStudio bool `json:"image_studio"`
@@ -40,6 +42,7 @@ var auditSetting = AuditSetting{
 		StartHour: 3,
 		EndHour:   7,
 	},
+	ShowModelMappingDetails:        true,
 	ImageStudio:                    true,
 	ImageStudioDisplayHistoryLimit: DefaultImageStudioDisplayHistoryLimit,
 	ImageStudioMaxHistory:          DefaultImageStudioMaxHistory,
