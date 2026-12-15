@@ -83,6 +83,7 @@ export const userSchema = z.object({
   mobile: z.string().optional(),
   open_id: z.string().optional(),
   dingding_id: z.string().optional(),
+  dingtalk_corp_id: z.string().optional(),
   gender: z.number().optional(),
   description: z.string().optional(),
   background_image: z.string().optional(),
@@ -246,6 +247,7 @@ export interface UserColumnRow {
   mobile?: string
   open_id?: string
   dingding_id?: string
+  dingtalk_corp_id?: string
   gender?: number
   company?: string
   cost_center?: string
@@ -278,6 +280,7 @@ export type UserProfile = Pick<
   | 'mobile'
   | 'open_id'
   | 'dingding_id'
+  | 'dingtalk_corp_id'
   | 'gender'
   | 'company'
 >

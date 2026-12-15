@@ -731,4 +731,6 @@ export interface UserInfo {
   company?: string
   mobile?: string
   open_id?: string
+  dingding_id?: string
+  dingtalk_corp_id?: string
 }

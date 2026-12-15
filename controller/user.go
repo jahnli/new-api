@@ -584,7 +584,8 @@ func sortUserWithSubQuota(items []userWithSubQuota, sortBy string, sortOrder str
 }
 
 type userWithSubQuota struct {
-	DisableAt *int64 `json:"disable_at,omitempty"`
+	DingTalkCorpID string `json:"dingtalk_corp_id,omitempty"`
+	DisableAt      *int64 `json:"disable_at,omitempty"`
 	*model.User
 	HasActiveSubscription         bool    `json:"has_active_subscription"`
 	SubQuotaUsed                  int64   `json:"sub_quota_used"`
@@ -650,7 +651,7 @@ func attachSubscriptionQuota(users []*model.User) []userWithSubQuota {
 		if operation_setting.ExternalModeEnabled {
 			stripExternalModeFields(u)
 		}
-		item := userWithSubQuota{User: u, DisableAt: u.DisableAt}
+		item := userWithSubQuota{User: u, DisableAt: u.DisableAt, DingTalkCorpID: system_setting.DingTalkCorpID(u.Company)}
 		stat, hasStat := userStats[u.Id]
 		if s, ok := subMap[u.Id]; ok {
 			item.HasActiveSubscription = true
@@ -698,7 +699,10 @@ func GetUser(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
-		"data":    user,
+		"data": struct {
+			*model.User
+			DingTalkCorpID string `json:"dingtalk_corp_id,omitempty"`
+		}{User: user, DingTalkCorpID: system_setting.DingTalkCorpID(user.Company)},
 	})
 	return
 }

@@ -5,7 +5,6 @@ import { GatewayUserAvatar } from '@/features/users/components/gateway-user-avat
 import { USER_ROLE } from '@/features/users/constants'
 import { useDemoMode } from '@/hooks/use-demo-mode'
 import { DEMO_MODE_USERNAME_MASK } from '@/lib/demo-mode'
-import { buildFeishuUserChatUrl } from '@/lib/utils'
 
 import { getUserInfo } from '../api'
 import type { UserInfo } from '../types'
@@ -70,13 +69,13 @@ function LogUserProfileCell(props: LogUserCellProps) {
 
   const info = canFetch ? profile : undefined
   const username = info?.username || props.username
-  const openId = info?.open_id ?? props.openId
   return (
     <GatewayUserAvatar
       user={{
         ...info,
         id: props.userId,
         username,
+        open_id: info?.open_id ?? props.openId,
         display_name: info?.display_name || props.displayName || username,
         avatar_url: info?.avatar_url || props.avatarUrl,
         gender: info?.gender ?? props.gender,
@@ -84,10 +83,7 @@ function LogUserProfileCell(props: LogUserCellProps) {
       }}
       width={props.width ?? 'log'}
       size={props.size}
-      href={
-        props.linkToChat === false ? undefined : buildFeishuUserChatUrl(openId)
-      }
-      target='_blank'
+      linkToChat={props.linkToChat !== false}
       hoverCard={canFetch}
       hoverEntireIdentity={props.hoverEntireIdentity}
       onHoverOpen={loadProfile}

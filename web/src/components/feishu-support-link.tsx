@@ -1,7 +1,6 @@
+import { buildUserContactUrl } from '@semi-intl/avatar/avatar'
 import { ArrowRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-
-import { buildFeishuUserChatUrl } from '@/lib/utils'
 
 type FeishuSupportLinkProps = {
   openId?: string
@@ -9,7 +8,10 @@ type FeishuSupportLinkProps = {
 
 export function FeishuSupportLink(props: FeishuSupportLinkProps) {
   const { t } = useTranslation()
-  const feishuLink = buildFeishuUserChatUrl(props.openId)
+  const feishuLink = buildUserContactUrl({
+    platform: 'feishu',
+    openId: props.openId,
+  })
 
   if (!feishuLink) return null
 
