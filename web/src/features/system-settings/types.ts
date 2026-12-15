@@ -388,6 +388,7 @@ export type SecuritySettings = {
   'fetch_setting.apply_ip_filter_for_domain': boolean
   'token_setting.max_user_tokens': number
   'audit_setting.off_hours': OffHoursAuditSetting
+  'audit_setting.show_model_mapping_details': boolean
   'audit_setting.image_studio': boolean
   'audit_setting.image_studio_display_history_limit': number
   'audit_setting.image_studio_max_history': number

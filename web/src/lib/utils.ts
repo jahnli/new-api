@@ -9,17 +9,6 @@ export function sleep(ms: number = 1000) {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-export function buildFeishuUserChatUrl(
-  openId: string | undefined
-): string | undefined {
-  const normalizedOpenId = openId?.trim()
-  if (!normalizedOpenId) return undefined
-
-  const feishuChatUrl = new URL('https://applink.feishu.cn/client/chat/open')
-  feishuChatUrl.searchParams.set('openId', normalizedOpenId)
-  return feishuChatUrl.toString()
-}
-
 /**
  * 清理 CSS 变量名，替换特殊字符
  * 用于将模型名称（如 gpt-3.5-turbo）转换为有效的 CSS 变量名（gpt-3-5-turbo）

@@ -186,6 +186,7 @@ export interface DepartmentUser {
   join_date?: string
   open_id?: string
   dingding_id?: string
+  dingtalk_corp_id?: string
 }
 
 export interface DepartmentUsersResponse {

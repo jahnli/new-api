@@ -16,6 +16,7 @@ const STATUS_RELATED_KEYS = new Set([
   'LogConsumeEnabled',
   'log_setting.user_export_enabled',
   'log_setting.max_range_days',
+  'audit_setting.show_model_mapping_details',
   'QuotaPerUnit',
   'USDExchangeRate',
   'DisplayInCurrencyEnabled',

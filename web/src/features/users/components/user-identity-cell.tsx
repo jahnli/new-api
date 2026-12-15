@@ -20,7 +20,6 @@ For commercial licensing, please contact support@quantumnous.com
 import { UserAvatar } from '@semi-intl/avatar/avatar'
 
 import { DEMO_MODE_USERNAME_MASK } from '@/lib/demo-mode'
-import { buildFeishuUserChatUrl } from '@/lib/utils'
 
 import type { UserProfile } from '../types'
 import { GatewayUserAvatar } from './gateway-user-avatar'
@@ -40,12 +39,6 @@ export function UserIdentityCell(props: {
   }
 
   return (
-    <GatewayUserAvatar
-      user={props.user}
-      width='list'
-      size='small'
-      href={buildFeishuUserChatUrl(props.user.open_id)}
-      target='_blank'
-    />
+    <GatewayUserAvatar user={props.user} width='list' size='small' linkToChat />
   )
 }

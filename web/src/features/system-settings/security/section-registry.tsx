@@ -67,6 +67,8 @@ const SECURITY_SECTIONS = [
       <AuditSection
         defaultValues={{
           offHours: settings['audit_setting.off_hours'],
+          showModelMappingDetails:
+            settings['audit_setting.show_model_mapping_details'],
           imageStudioEnabled: settings['audit_setting.image_studio'],
           imageStudioDisplayHistoryLimit:
             settings['audit_setting.image_studio_display_history_limit'],

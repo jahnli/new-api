@@ -119,6 +119,7 @@ func GetStatus(c *gin.Context) {
 		"feishu_support_open_id":      system_setting.FeishuSupportOpenID(),
 		"log_export_enabled":          operation_setting.GetLogSetting().UserExportEnabled,
 		"log_max_range_days":          operation_setting.GetLogSetting().MaxRangeDays,
+		"show_model_mapping_details":  system_setting.GetAuditSetting().ShowModelMappingDetails,
 		"quota_remind_enabled":        common.QuotaRemindEnabled,
 		"quota_remind_threshold":      common.QuotaRemindThreshold,
 	}

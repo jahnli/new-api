@@ -26,6 +26,7 @@ const defaultSecuritySettings: SecuritySettings = {
     start_hour: 3,
     end_hour: 7,
   },
+  'audit_setting.show_model_mapping_details': true,
   'audit_setting.image_studio': true,
   'audit_setting.image_studio_display_history_limit': 20,
   'audit_setting.image_studio_max_history': 50,

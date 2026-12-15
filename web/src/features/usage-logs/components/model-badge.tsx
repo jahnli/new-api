@@ -32,6 +32,7 @@ import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { resolveModelProvider } from '@/lib/model-provider'
 import { cn } from '@/lib/utils'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { isResponseModelMismatch } from '../lib/response-model'
 import type { LogOtherData } from '../types'
@@ -61,7 +62,8 @@ function ModelBadgeContent(props: ModelBadgeProps & { copyable: boolean }) {
       className={cn(
         'border-border/60 bg-muted/30 h-[26px] max-w-none gap-1.5 rounded-md border px-2 py-px [font-family:var(--font-body)]',
         provider?.icon && 'text-foreground',
-        props.wrapText && 'h-auto min-h-[26px] max-w-full py-0.5 whitespace-normal',
+        props.wrapText &&
+          'h-auto min-h-[26px] max-w-full py-0.5 whitespace-normal',
         props.truncateText && 'max-w-full',
         props.className
       )}
@@ -105,7 +107,10 @@ function ModelBadgeContent(props: ModelBadgeProps & { copyable: boolean }) {
 export function ModelBadge(props: ModelBadgeProps) {
   const { t } = useTranslation()
   const { copyToClipboard } = useCopyToClipboard()
-  const mismatch = isResponseModelMismatch(props.responseModel)
+  const showDetails = useSystemConfigStore(
+    (state) => state.config.showModelMappingDetails !== false
+  )
+  const mismatch = showDetails && isResponseModelMismatch(props.responseModel)
   const responseModelLabel =
     mismatch && props.responseModel
       ? t('Response model: {{model}}', {
@@ -125,7 +130,7 @@ export function ModelBadge(props: ModelBadgeProps) {
             props.responseModel.requested_model))
     )
 
-  if (!hasDetails) {
+  if (!showDetails || !hasDetails) {
     if (props.onInspect) {
       return (
         <CopyButton

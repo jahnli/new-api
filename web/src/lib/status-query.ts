@@ -96,6 +96,7 @@ export function mapStatusDataToConfig(
     logo: (data.logo as string | undefined) || DEFAULT_LOGO,
     footerHtml: data.footer_html as string | undefined,
     demoSiteEnabled: data.demo_site_enabled as boolean | undefined,
+    showModelMappingDetails: data.show_model_mapping_details !== false,
     displayTokenStatEnabled: data.display_token_stat_enabled as
       | boolean
       | undefined,

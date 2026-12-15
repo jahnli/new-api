@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
   File01Icon,
+  FileSearchIcon,
   Image01Icon,
   SecurityCheckIcon,
 } from '@hugeicons/core-free-icons'
@@ -30,6 +31,7 @@ import {
   SettingsControlGroup,
   SettingsForm,
   SettingsSwitchContent,
+  SettingsSwitchField,
   SettingsSwitchItem,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
@@ -48,6 +50,7 @@ const createAuditSchema = (t: (key: string) => string) =>
       imageStudioDisplayHistoryLimit: z.number().int().min(1).max(1000),
       imageStudioStorageHistoryLimit: z.number().int().min(1).max(1000),
       requestContentEnabled: z.boolean(),
+      showModelMappingDetails: z.boolean(),
     })
     .refine(
       (values) => values.offHours.end_hour >= values.offHours.start_hour,
@@ -57,27 +60,11 @@ const createAuditSchema = (t: (key: string) => string) =>
       }
     )
 
-type OffHoursAuditSetting = {
-  enabled: boolean
-  start_hour: number
-  end_hour: number
-}
-
-type AuditFormValues = {
-  offHours: OffHoursAuditSetting
-  imageStudioEnabled: boolean
-  imageStudioDisplayHistoryLimit: number
-  imageStudioStorageHistoryLimit: number
-  requestContentEnabled: boolean
-}
+type AuditFormValues = z.infer<ReturnType<typeof createAuditSchema>>
 
 type AuditSectionProps = {
-  defaultValues: {
-    offHours: OffHoursAuditSetting
-    imageStudioEnabled: boolean
-    imageStudioDisplayHistoryLimit: number
-    imageStudioStorageHistoryLimit: number
-    requestContentEnabled: boolean
+  defaultValues: Omit<AuditFormValues, 'showModelMappingDetails'> & {
+    showModelMappingDetails?: boolean
   }
 }
 
@@ -101,6 +88,7 @@ const buildFormDefaults = (
   imageStudioDisplayHistoryLimit: defaults.imageStudioDisplayHistoryLimit || 10,
   imageStudioStorageHistoryLimit: defaults.imageStudioStorageHistoryLimit || 10,
   requestContentEnabled: defaults.requestContentEnabled,
+  showModelMappingDetails: defaults.showModelMappingDetails ?? true,
 })
 
 export function AuditSection({ defaultValues }: AuditSectionProps) {
@@ -138,6 +126,10 @@ export function AuditSection({ defaultValues }: AuditSectionProps) {
       updateOption.mutateAsync({
         key: 'RecordRequestMessageEnabled',
         value: values.requestContentEnabled,
+      }),
+      updateOption.mutateAsync({
+        key: 'audit_setting.show_model_mapping_details',
+        value: values.showModelMappingDetails,
       }),
     ])
   }
@@ -196,6 +188,41 @@ export function AuditSection({ defaultValues }: AuditSectionProps) {
                         />
                       </FormControl>
                     </SettingsSwitchItem>
+                  )}
+                />
+              </SettingsControlGroup>
+            </section>
+
+            <section aria-labelledby='usage-logs-title' className='space-y-3'>
+              <h3
+                id='usage-logs-title'
+                className='flex items-center gap-2 text-base font-semibold'
+              >
+                <span className='bg-primary/10 text-primary flex size-8 items-center justify-center rounded-lg'>
+                  <HugeiconsIcon
+                    icon={FileSearchIcon}
+                    className='size-4'
+                    strokeWidth={2}
+                    aria-hidden='true'
+                  />
+                </span>
+                <span>{t('Usage Logs')}</span>
+              </h3>
+              <SettingsControlGroup className='bg-card space-y-0 p-0'>
+                <FormField
+                  control={form.control}
+                  name='showModelMappingDetails'
+                  render={({ field }) => (
+                    <SettingsSwitchField
+                      controlId='show-model-mapping-details'
+                      className='px-5 py-5'
+                      label={t('Show model mapping details')}
+                      description={t(
+                        'Show the requested model, upstream model, and response model in the Model column of usage logs.'
+                      )}
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
                   )}
                 />
               </SettingsControlGroup>

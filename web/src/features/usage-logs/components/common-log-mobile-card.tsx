@@ -16,7 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { UserAvatar, UserAvatarInline } from '@semi-intl/avatar/avatar'
+import {
+  UserAvatar,
+  UserAvatarInline,
+  UserAvatarLink,
+} from '@semi-intl/avatar/avatar'
 import { flexRender, type Cell } from '@tanstack/react-table'
 import { ChevronRight, KeyRound } from 'lucide-react'
 import { useState } from 'react'
@@ -33,6 +37,7 @@ import { DEMO_MODE_MASK } from '@/lib/demo-mode'
 import { formatLogQuota, formatTimestampToDate } from '@/lib/format'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import type { UsageLog } from '../data/schema'
 import { formatModelName, logTokenName, parseLogOther } from '../lib/format'
@@ -79,6 +84,9 @@ export function CommonLogMobileCard<TData>(props: {
   const displayable = isDisplayableLogType(log.type)
   const timing = isTimingLogType(log.type)
   const model = formatModelName(log)
+  const showModelMappingDetails = useSystemConfigStore(
+    (state) => state.config.showModelMappingDetails !== false
+  )
   const config = getLogTypeConfig(log.type, other)
   const group = log.group || other?.group || ''
   const groupRatio =
@@ -133,6 +141,7 @@ export function CommonLogMobileCard<TData>(props: {
   const selected = selectedField ? fields[selectedField] : undefined
   const activeField =
     selected?.visible &&
+    (selectedField !== 'model' || showModelMappingDetails) &&
     (!selected.sensitive || sensitiveVisible) &&
     !(demoMode && selectedField === 'cost')
       ? selected
@@ -246,7 +255,9 @@ export function CommonLogMobileCard<TData>(props: {
             const field = fields[id]
             const mask = demoMode ? DEMO_MODE_MASK : '••••'
             let fieldContent = <span className='truncate'>{field.value}</span>
-            if (id === 'user') {
+            const showContact =
+              id === 'user' && sensitiveVisible && !!log.open_id?.trim()
+            if (id === 'user' && !showContact) {
               fieldContent = (
                 <UserAvatarInline
                   user={
@@ -277,6 +288,12 @@ export function CommonLogMobileCard<TData>(props: {
             }
             return (
               <div key={id} className='flex min-w-0 items-center gap-2'>
+                {showContact && (
+                  <UserAvatarLink
+                    user={{ name: field.value, avatarUrl: log.avatar_url }}
+                    contact={{ platform: 'feishu', openId: log.open_id }}
+                  />
+                )}
                 {id !== 'user' && (
                   <span className='text-muted-foreground max-w-[40%] shrink-0 text-xs [overflow-wrap:anywhere]'>
                     {field.label}

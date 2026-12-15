@@ -1789,6 +1789,7 @@ const (
 // DepartmentUserItem holds user info with stats for a specific time range.
 type DepartmentUserItem struct {
 	*model.User
+	DingTalkCorpID         string  `json:"dingtalk_corp_id,omitempty"`
 	HasActiveSubscription  bool    `json:"has_active_subscription"`
 	TotalAmountCNY         float64 `json:"total_amount_cny"`
 	UnitPricePer100MTokens float64 `json:"unit_price_per_100m_tokens"`

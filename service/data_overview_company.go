@@ -14,6 +14,7 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
+	"github.com/QuantumNous/new-api/setting/system_setting"
 	"golang.org/x/sync/errgroup"
 	"golang.org/x/sync/singleflight"
 )
@@ -1753,6 +1754,26 @@ func buildCompanyDepartmentUsers(req *DepartmentUsersRequest, audience *overview
 		end = len(items)
 	}
 	pageItems := items[start:end]
+	for i := range pageItems {
+		user := pageItems[i].User
+		if user == nil {
+			continue
+		}
+		// A cost center may belong to a different company. Only directory-only
+		// members without a local account get their company from the directory.
+		company := user.Company
+		if user.Id == 0 {
+			source := audience
+			if source.company == nil {
+				source = memberCompanyByUser[user]
+			}
+			if source == nil || source.company == nil || source.company.Platform != model.CompanyPlatformDingTalk {
+				continue
+			}
+			company = source.company.Name
+		}
+		pageItems[i].DingTalkCorpID = system_setting.DingTalkCorpID(company)
+	}
 
 	if !common.IsComputedSortColumn(req.SortBy) && req.SortBy != "" {
 		pageRegisteredIDs := make([]int, 0, len(pageItems))

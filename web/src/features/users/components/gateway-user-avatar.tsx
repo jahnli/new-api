@@ -3,6 +3,7 @@ import {
   UserAvatarInline,
   type UserAvatarProps,
   type UserAvatarProfileRole,
+  type UserContact,
 } from '@semi-intl/avatar/avatar'
 import type { PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -19,6 +20,7 @@ interface GatewayUserAvatarProps extends Pick<
   'width' | 'size' | 'href' | 'target' | 'onHoverOpen'
 > {
   user: UserProfile
+  linkToChat?: boolean
   hoverCard?: boolean
   hoverEntireIdentity?: boolean
 }
@@ -52,6 +54,16 @@ function positionProfilePreview(event: PointerEvent<HTMLDivElement>): void {
   )
 }
 
+function getUserContact(user: UserProfile): UserContact | undefined {
+  const corpId = user.dingtalk_corp_id?.trim()
+  if (corpId) {
+    if (!user.dingding_id?.trim()) return undefined
+    return { platform: 'dingtalk', corpId, userId: user.dingding_id }
+  }
+  if (!user.open_id?.trim()) return undefined
+  return { platform: 'feishu', openId: user.open_id }
+}
+
 export function GatewayUserAvatar(props: GatewayUserAvatarProps) {
   const { i18n } = useTranslation()
   const externalMode = useExternalMode()
@@ -63,6 +75,11 @@ export function GatewayUserAvatar(props: GatewayUserAvatarProps) {
       : profileRoles[user.role]
   const isRoot = useAuthStore((s) => s.auth.user?.role) === USER_ROLE.ROOT
 
+  const contact =
+    props.linkToChat && props.href === undefined
+      ? getUserContact(user)
+      : undefined
+
   const avatarProps = {
     user: {
       name: primaryName,
@@ -71,6 +88,7 @@ export function GatewayUserAvatar(props: GatewayUserAvatarProps) {
     },
     size: props.size,
     width: props.width,
+    contact,
     href: props.href,
     target: props.target,
   }
@@ -117,7 +135,7 @@ export function GatewayUserAvatar(props: GatewayUserAvatarProps) {
             className='group/preview pointer-events-none relative top-(--preview-y) left-(--preview-x) w-fit max-w-full min-w-0 outline-none'
             onPointerEnter={positionProfilePreview}
             onPointerMove={positionProfilePreview}
-            tabIndex={props.href ? undefined : 0}
+            tabIndex={props.href || contact ? undefined : 0}
           >
             <UserAvatar
               {...avatarProps}
