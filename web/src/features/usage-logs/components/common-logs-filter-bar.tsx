@@ -154,6 +154,7 @@ export function CommonLogsFilterBar<TData>(
     viewScope,
     setViewScope,
   } = useLogsViewScope()
+  const hasScopeFilter = canManageScope && viewScope === 'self'
   const currentUserRole = useAuthStore((state) => state.auth.user?.role)
   const isSuperAdmin = (currentUserRole ?? 0) >= ROLE.SUPER_ADMIN
   const { sensitiveVisible, setSensitiveVisible } = useUsageLogsContext()
@@ -407,6 +408,7 @@ export function CommonLogsFilterBar<TData>(
   )
 
   const handleReset = useCallback(() => {
+    if (hasScopeFilter) setViewScope('all')
     const { start, end } = getDefaultTimeRange()
     const resetFilters: CommonLogFilters = { startTime: start, endTime: end }
     const resetSearch = {
@@ -431,7 +433,7 @@ export function CommonLogsFilterBar<TData>(
     })
     queryClient.invalidateQueries({ queryKey: ['logs'] })
     queryClient.invalidateQueries({ queryKey: ['usage-logs-stats'] })
-  }, [navigate, queryClient])
+  }, [hasScopeFilter, navigate, queryClient, setViewScope])
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -493,6 +495,7 @@ export function CommonLogsFilterBar<TData>(
 
   const hasTypeFilter = logType !== LOG_TYPE_ALL_VALUE
   const hasAdditionalFilters =
+    hasScopeFilter ||
     !!filters.model ||
     !!filters.username ||
     !!filters.channel ||
@@ -815,6 +818,7 @@ export function CommonLogsFilterBar<TData>(
           isAdmin ? filters.username : undefined,
           isAdmin ? filters.channel : undefined,
           hasTypeFilter,
+          hasScopeFilter,
         ].filter(Boolean).length + expandedFilterCount
       }
       hasAdvancedActiveFilters={hasExpandedFilters}
