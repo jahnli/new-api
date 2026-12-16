@@ -34,7 +34,7 @@
 - `web/src/lib/roles.ts`、`web/src/features/users/constants.ts`：按模式生成 BP 角色名称和筛选选项。
 - `web/src/hooks/use-user-display.ts`：顶部菜单和移动端抽屉订阅模式变化并更新角色名称。
 - `web/src/features/users/components/shared-user-columns.tsx`、`web/src/features/users/components/users-table.tsx`：共享角色列及筛选随模式展示“销售”或 BP。`web/src/features/users/api.ts` 将客户类型和结算方式随用户搜索请求发送。
-- `web/src/features/users/components/user-extension-fields.tsx`、`web/src/features/users/components/user-profile-hover-card.tsx`：角色选择、部门说明及资料卡提示使用模式对应名称。
+- `web/src/features/users/components/user-extension-fields.tsx`、`web/src/features/users/components/gateway-user-avatar.tsx`：角色选择、部门说明及资料卡提示使用模式对应名称。
 - `controller/department.go`、`middleware/auth.go`、`service/data_overview_company.go`、`service/feishu_department.go`：公司与部门节点、显式范围裁剪、入口鉴权及缓存读取前权限校验。
 - `service/report_notify.go`：对外报表通知使用显式公司或部门授权。
 - `web/src/features/users/types.ts`、`web/src/hooks/use-sidebar-data.ts`、`web/src/routes/_authenticated/data-overview/index.tsx`：可见范围字段说明、侧栏入口与进入页面时刷新授权。
