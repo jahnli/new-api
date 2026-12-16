@@ -40,6 +40,10 @@ import {
 import { HarnessProtocolField } from './harness-protocol-field'
 
 const APP_CONFIGS = {
+  codex: {
+    label: 'ChatGPT',
+    modelFields: [{ key: 'model', labelKey: 'Primary Model', required: true }],
+  },
   claude: {
     label: 'Claude',
     modelFields: [
@@ -49,21 +53,19 @@ const APP_CONFIGS = {
       { key: 'opusModel', labelKey: 'Opus Model', required: false },
     ],
   },
-  codex: {
-    label: 'Codex',
-    modelFields: [{ key: 'model', labelKey: 'Primary Model', required: true }],
-  },
   gemini: {
     label: 'Gemini',
     modelFields: [{ key: 'model', labelKey: 'Primary Model', required: true }],
   },
   dsh: {
-    label: 'DeepSeek',
+    label: 'DeepSeek Harness',
     modelFields: [{ key: 'model', labelKey: 'Primary Model', required: true }],
   },
 } as const
 
 type AppType = keyof typeof APP_CONFIGS
+
+const DEFAULT_APP: AppType = 'codex'
 
 interface Props {
   open: boolean
@@ -73,7 +75,7 @@ interface Props {
 
 export function CCSwitchDialog(props: Props) {
   const { t } = useTranslation()
-  const [app, setApp] = useState<AppType>('claude')
+  const [app, setApp] = useState<AppType>(DEFAULT_APP)
   const [customName, setCustomName] = useState<string | null>(null)
   const [protocol, setProtocol] = useState<HarnessProtocol>(
     defaultHarnessProtocol
@@ -96,14 +98,14 @@ export function CCSwitchDialog(props: Props) {
     if (props.open) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setModels({})
-      setApp('claude')
+      setApp(DEFAULT_APP)
       setCustomName(null)
     }
   }, [props.open])
 
   const currentConfig = APP_CONFIGS[app]
   const defaultName =
-    app === 'dsh' ? t('My DeepSeek') : `My ${currentConfig.label}`
+    app === 'dsh' ? 'My DeepSeek' : `My ${currentConfig.label}`
   const name = customName ?? defaultName
 
   const handleAppChange = (val: string) => {
@@ -148,9 +150,8 @@ export function CCSwitchDialog(props: Props) {
       open={props.open}
       onOpenChange={props.onOpenChange}
       title={t('Import to CC Switch')}
-      contentClassName='sm:max-w-md'
-      contentHeight='auto'
-      bodyClassName='space-y-4'
+      contentClassName='gap-6 sm:max-w-152'
+      bodyClassName='py-3 sm:py-5'
       footer={
         <>
           <Button variant='outline' onClick={() => props.onOpenChange(false)}>
@@ -162,14 +163,14 @@ export function CCSwitchDialog(props: Props) {
         </>
       }
     >
-      <div className='space-y-4'>
+      <div className='flex flex-col gap-6'>
         <div className='space-y-2'>
           <Label id='cc-switch-application'>{t('Application')}</Label>
           <RadioGroup
             aria-labelledby='cc-switch-application'
             value={app}
             onValueChange={handleAppChange}
-            className='flex flex-wrap gap-4'
+            className='flex flex-wrap gap-x-6 gap-y-4'
           >
             {(
               Object.entries(APP_CONFIGS) as [
@@ -180,7 +181,7 @@ export function CCSwitchDialog(props: Props) {
               <div key={key} className='flex items-center gap-2'>
                 <RadioGroupItem value={key} id={`app-${key}`} />
                 <Label htmlFor={`app-${key}`} className='cursor-pointer'>
-                  {t(cfg.label)}
+                  {cfg.label}
                 </Label>
               </div>
             ))}
@@ -198,7 +199,11 @@ export function CCSwitchDialog(props: Props) {
         </div>
 
         {app === 'dsh' && (
-          <HarnessProtocolField value={protocol} onChange={setProtocol} />
+          <HarnessProtocolField
+            hideChatCompletions
+            value={protocol}
+            onChange={setProtocol}
+          />
         )}
 
         {currentConfig.modelFields.map((field) => (

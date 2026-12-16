@@ -8,10 +8,11 @@
 
 ## 快速导入
 
-- 密钥列表可将当前密钥和模型配置导入 CC Switch（默认 Claude）或 Magpie（默认 Codex）。两者均支持 Claude、Codex、Gemini 和 DeepSeek。配置名称去除首尾空白后不能为空。切换应用会恢复默认名称和协议，并清空模型选择。
-- 仅选择 DeepSeek 时显示「API 协议」。默认 OpenAI Responses，也可选 OpenAI Chat Completions 或 Anthropic Messages。两种 OpenAI 协议使用 `/v1`，Anthropic Messages 使用网关根路径。
+- 密钥列表可将当前密钥和模型配置导入 CC Switch 或 Magpie。配置名称去除首尾空白后不能为空。切换应用会恢复默认名称和协议，并清空模型选择。
+- CC Switch 每次打开默认选中 ChatGPT，名称为 `My ChatGPT`。应用依次为 ChatGPT、Claude、Gemini 和 DeepSeek Harness。DeepSeek Harness 的默认名称固定为 `My DeepSeek`。桌面弹框最大宽度为 38rem，窄屏选项可换行。
+- Magpie 默认选中 Codex，另可选 Claude、Gemini 和 DeepSeek。只有选择 DeepSeek Harness 或 DeepSeek 时才显示「API 协议」。两者默认使用 OpenAI Responses，可改用 Anthropic Messages。Magpie 还可选 OpenAI Chat Completions。两种 OpenAI 协议使用 `/v1`，Anthropic Messages 使用网关根路径。
 - 网关地址优先取 `server_address`，留空时使用当前页面的 Origin。Magpie 的所有配置及 CC Switch 的 DeepSeek 配置仅接受不含凭据、查询参数或片段的 HTTP/HTTPS 地址。生成端点前去除末尾斜杠及末级 `/v1` 或 `/v1beta`，保留部署子路径。地址无效时提示并停止导入。
-- CC Switch 必须选择主模型，候选项来自用户可用模型列表。DeepSeek 使用 `app=dsh`，按协议传入 `apiFormat` 值 `openai_responses`、`openai_chat` 或 `anthropic`。其他应用沿用配置地址，Codex 追加 `/v1`。
+- CC Switch 必须选择主模型，候选项来自用户可用模型列表。ChatGPT 沿用 `app=codex`，在配置地址后追加 `/v1`。DeepSeek Harness 使用 `app=dsh`，按所选协议传入 `apiFormat=openai_responses` 或 `apiFormat=anthropic`。Claude 和 Gemini 沿用配置地址。
 - Magpie 的配置名称最多 80 个字符。弹框用当前密钥请求 `/v1/models`，按密钥分组和模型限制展示候选，过滤空 ID 和含逗号的 ID。模型列表加载失败时可手动重试，只有选中列表内的模型且站点状态加载结束后才能导入。
 - Magpie 按网关根地址（含部署子路径）和密钥 ID 生成配置 ID。DeepSeek 另加 `-dsh` 后缀，按协议使用 `responses`、`chat` 或 `anthropic` 参数。导入后还需在 Magpie 中为 DeepSeek 选用该模型。Codex 使用 `/v1`，Claude 使用网关根路径，Gemini 使用 `/v1beta`。
 
