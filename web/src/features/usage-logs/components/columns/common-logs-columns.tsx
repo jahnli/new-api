@@ -1060,6 +1060,7 @@ export function useCommonLogsColumns(
               <LogRequestTransportBadge
                 requestId={log.request_id}
                 requestPath={other?.request_path}
+                requestSize={other?.request_size}
               />
             )}
           </div>

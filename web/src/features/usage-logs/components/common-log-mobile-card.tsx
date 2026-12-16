@@ -203,6 +203,11 @@ export function CommonLogMobileCard<TData>(props: {
                 <LogRequestTransportBadge
                   requestId={log.request_id}
                   requestPath={other?.request_path}
+                  requestSize={
+                    props.cells.has('user_agent')
+                      ? other?.request_size
+                      : undefined
+                  }
                 />
               )}
             </div>

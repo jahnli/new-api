@@ -33,7 +33,7 @@ var responsesWSRequestEngine = sync.OnceValue(func() *gin.Engine {
 	engine := gin.New()
 	engine.ForwardedByClientIP = false
 	_ = engine.SetTrustedProxies(nil)
-	engine.POST("/v1/responses", func(c *gin.Context) {
+	engine.POST("/v1/responses", middleware.TrackRequestSize, func(c *gin.Context) {
 		state := c.Request.Context().Value(responsesWSRequestContextKey{}).(*responsesWSRequestState)
 		c.Set(common.RequestIdKey, state.requestID)
 		common.SetContextKey(c, constant.ContextKeyRequestStartTime, time.Now())

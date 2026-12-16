@@ -6335,6 +6335,7 @@
     "Request rule pricing": "リクエストルールの課金",
     "Request rules apply on top of this amount.": "リクエストルールはこの金額に追加で適用されます。",
     "Request simulation": "リクエストのシミュレーション",
+    "Request Size": "リクエストサイズ",
     "Request success rate sampled over the last 24 hours": "過去 24 時間にサンプリングされたリクエスト成功率",
     "Request success rate; {{incidents}} incident buckets in the last 24 hours": "リクエスト成功率；過去 24 時間に {{incidents}} 個のインシデント時間枠",
     "Request timed out, please refresh and restart GitHub login": "タイムアウトしました。ページをリロードして GitHub ログインをやり直してください",

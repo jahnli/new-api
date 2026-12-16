@@ -11,7 +11,9 @@
 - 渠道位于主筛选，请求 ID 位于默认收起的高级筛选；保留手动展开，不显示条件数徽章。普通日志中，管理员的「全部 / 仅自己」切换位于桌面筛选栏顶部右侧，紧邻「展开 / 收起」按钮，收起高级筛选时仍可切换。移动端在筛选抽屉中切换。日志类型分页独立，默认每页 10 条，详情固定右侧。
 - 渠道、重试链和分组倍率等敏感详情仅超级管理员可见；订阅消费金额及来源持续展示，保留工具附加费标记。模型下方的请求处理标记直接显示「已处理 · 插件名称」，多个名称去重后合并显示，长名称可悬停查看完整内容。
 - 超级管理员可在安全审计设置的「使用日志」中切换「显示模型映射详情」（`audit_setting.show_model_mapping_details`）。默认开启，旧版状态接口未返回该字段时也按开启处理。桌面端悬停模型、移动端点按模型可查看可用的请求模型、上游请求模型和响应模型。关闭后保留模型名称，隐藏映射详情和响应模型不一致提示。开关仅影响列表展示，日志记录和接口返回的模型数据不变。
-- 桌面消费与错误日志在客户端列显示传输协议，移动端在状态旁显示；日志详情以独立「请求协议」行放在响应时间下方，请求内容弹框放在右侧「请求信息」的 IP 地址下方，请求 ID 旁不再显示协议。请求 ID 以 `-ws-数字` 结尾或请求路径为 `/v1/realtime` 时显示 `WS`，支持悬停和键盘聚焦查看 WebSocket 全称；其他请求有路径时显示 `HTTP`，缺少路径且请求 ID 无 WebSocket 后缀时隐藏协议行及标记。
+- 消费与错误日志在桌面端「客户端」列、移动端时间区域的状态旁显示协议。请求 ID 以 `-ws-数字` 结尾或路径为 `/v1/realtime` 时只显示 `WS`，悬停或键盘聚焦可查看 WebSocket 全称。其他请求有路径或已知请求大小时显示 `HTTP`，两者均缺失时隐藏标记。
+- 请求体大小已知时，列表在 `HTTP` 旁按界面语言格式化显示大小，保留零值，悬停或键盘聚焦提示「请求大小」。移动端还需显示「客户端」列。日志详情的「请求协议」行位于响应时间下方，请求内容弹框中位于「请求信息」的 IP 地址下方。两处仍按路径和请求 ID 判断协议，不展示大小。
+- 中继在解压和改写前记录非 GET 请求体的字节数，写入消费与错误日志的公开字段 `other.request_size`，无需开启请求内容留存。优先使用已知的 `Content-Length`，长度未知时累计读取字节数，读到 EOF 才记录。未知长度的上传中断或未读完时不写入大小。Responses WebSocket 每轮按原始客户端消息单独记录。
 
 ## Token 汇总与导出
 
@@ -67,6 +69,7 @@
 - `service/request_notice.go`、`service/feishu_department.go`：公司路由、预览与通知；`common/smtp_audit.go`、`model/smtp_audit.go`、`service/system_task.go`：SMTP 审计。
 - `web/src/features/usage-logs/`、`web/src/features/security-audit/`、`web/src/features/system-settings/security/`：页面与配置。公共提示规则见 [#039](039-user-management-table.md)。
 - `web/src/features/usage-logs/components/log-request-transport-badge.tsx` 统一判断并显示传输协议，由 `columns/common-logs-columns.tsx`、`common-log-mobile-card.tsx`、`dialogs/details-dialog.tsx` 和 `dialogs/request-log-summary.tsx` 复用；`dialogs/request-content-dialog.tsx` 将请求 ID 传给右侧运行信息，用于识别 WebSocket 后缀。
-- `web/src/i18n/locales/{en,zh,zh-TW,fr,ja,ru,vi}.json`：协议标签及「请求协议」行标题覆盖七种界面语言。
+- `router/relay-router.go` 和 `controller/responses_websocket.go` 接入 `middleware/request_size.go`，通过 `constant/context_key.go` 中的上下文键传递大小，`model/log.go` 写入日志。
+- `web/src/i18n/locales/{en,zh,zh-TW,fr,ja,ru,vi}.json`：协议标签、「请求协议」行标题及「请求大小」提示覆盖七种界面语言。
 - `web/src/features/usage-logs/components/common-logs-filter-bar.tsx`、`web/src/features/usage-logs/components/logs-filter-toolbar.tsx`：普通日志范围切换与筛选栏布局。
 - `web/src/features/usage-logs/components/dialogs/request-notice-button.tsx`、`web/src/features/usage-logs/components/dialogs/request-notice-dialog.tsx`：通知类型选择、目标模型系列选择及共用预览布局。

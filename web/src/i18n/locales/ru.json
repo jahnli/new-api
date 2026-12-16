@@ -6335,6 +6335,7 @@
     "Request rule pricing": "Правила ценообразования по запросу",
     "Request rules apply on top of this amount.": "Правила запроса применяются дополнительно к этой сумме.",
     "Request simulation": "Моделирование запроса",
+    "Request Size": "Размер запроса",
     "Request success rate sampled over the last 24 hours": "Доля успешных запросов по выборкам за последние 24 часа",
     "Request success rate; {{incidents}} incident buckets in the last 24 hours": "Доля успешных запросов; {{incidents}} интервалов с инцидентами за последние 24 часа",
     "Request timed out, please refresh and restart GitHub login": "Время ожидания истекло, обновите страницу и снова запустите вход через GitHub",

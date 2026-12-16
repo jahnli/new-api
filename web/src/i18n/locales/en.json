@@ -6335,6 +6335,7 @@
     "Request rule pricing": "Request rule pricing",
     "Request rules apply on top of this amount.": "Request rules apply on top of this amount.",
     "Request simulation": "Request simulation",
+    "Request Size": "Request Size",
     "Request success rate sampled over the last 24 hours": "Request success rate sampled over the last 24 hours",
     "Request success rate; {{incidents}} incident buckets in the last 24 hours": "Request success rate; {{incidents}} incident buckets in the last 24 hours",
     "Request timed out, please refresh and restart GitHub login": "Request timed out, please refresh and restart GitHub login",

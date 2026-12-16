@@ -6335,6 +6335,7 @@
     "Request rule pricing": "Règles de tarification de requête",
     "Request rules apply on top of this amount.": "Les règles de requête s’appliquent en plus de ce montant.",
     "Request simulation": "Simulation de requête",
+    "Request Size": "Taille de la requête",
     "Request success rate sampled over the last 24 hours": "Taux de réussite des requêtes échantillonné sur les dernières 24 heures",
     "Request success rate; {{incidents}} incident buckets in the last 24 hours": "Taux de réussite des requêtes ; {{incidents}} créneaux avec incident sur les dernières 24 heures",
     "Request timed out, please refresh and restart GitHub login": "Délai dépassé, veuillez actualiser la page puis relancer la connexion GitHub",
