@@ -46,7 +46,7 @@ export function LogRequestTransportBadge(props: LogRequestTransportBadgeProps) {
   return (
     <span className='inline-flex items-center gap-1'>
       {transport}
-      <TextTooltip content={t('Request Size')}>
+      <TextTooltip content={t('Request Body Size')}>
         <Badge variant='outline' tabIndex={0} className={badgeClassName}>
           {formatBytes(props.requestSize, locale)}
         </Badge>

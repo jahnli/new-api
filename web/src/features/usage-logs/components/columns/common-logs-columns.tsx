@@ -527,7 +527,7 @@ export function useCommonLogsColumns(
           )
         },
         meta: { mobileTitle: true },
-        size: 218,
+        size: 200,
       },
       {
         accessorKey: 'use_time',
@@ -941,8 +941,8 @@ export function useCommonLogsColumns(
             </Tooltip>
           )
         },
-        size: 110,
-        maxSize: 110,
+        size: 90,
+        maxSize: 90,
       })
     }
 
