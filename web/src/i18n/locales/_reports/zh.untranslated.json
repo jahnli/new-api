@@ -1,5 +1,6 @@
 {
   "Add your <1>API Keys</1>, set up channels and configure access permissions": "添加 <1>API 密钥</1>，设置渠道并配置访问权限",
+  "Anthropic Messages": "Anthropic Messages",
   "API Base URL": "API Base URL",
   "Doubao": "Doubao",
   "footer.columns.related.links.midjourney": "Midjourney-Proxy",
@@ -8,6 +9,7 @@
   "MidjourneyPlus": "MidjourneyPlus",
   "New API": "New API",
   "New API &lt;noreply@example.com&gt;": "New API &lt;noreply@example.com&gt;",
+  "OpenAI Responses": "OpenAI Responses",
   "Responses WebSocket": "Responses WebSocket",
   "SGLang": "SGLang",
   "StartTLS": "StartTLS",

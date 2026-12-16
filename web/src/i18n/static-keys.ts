@@ -482,7 +482,8 @@ export const STATIC_I18N_KEYS = [
   'Weekly',
   'Monthly',
 
-  // CC Switch dialog
+  // Quick import dialogs
+  'DeepSeek',
   'Import to CC Switch',
   'Open CC Switch',
   'Primary Model',

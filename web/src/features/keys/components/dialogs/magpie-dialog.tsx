@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
+import { FieldDescription } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
@@ -17,7 +18,12 @@ import {
   magpieApps,
   type MagpieApp,
 } from '../../lib/magpie-import'
+import {
+  defaultHarnessProtocol,
+  type HarnessProtocol,
+} from '../../lib/provider-import'
 import type { ApiKey } from '../../types'
+import { HarnessProtocolField } from './harness-protocol-field'
 
 const modelListSchema = z.object({
   data: z.array(z.object({ id: z.string() })),
@@ -34,9 +40,14 @@ export function MagpieDialog({
 }) {
   const { t } = useTranslation()
   const { status, loading } = useStatus()
-  const [name, setName] = useState('My Codex')
+  const [customName, setCustomName] = useState<string | null>(null)
   const [app, setApp] = useState<MagpieApp>('Codex')
+  const [protocol, setProtocol] = useState<HarnessProtocol>(
+    defaultHarnessProtocol
+  )
   const [model, setModel] = useState<string | null>(null)
+  const defaultName = app === 'DeepSeek' ? t('My DeepSeek') : `My ${app}`
+  const name = customName ?? defaultName
   const models = useQuery({
     queryKey: ['magpie-import-models', token.id],
     queryFn: async ({ signal }) => {
@@ -73,6 +84,7 @@ export function MagpieDialog({
       fullKey,
       name,
       app,
+      protocol,
       model,
     })
     if (!url) {
@@ -116,21 +128,27 @@ export function MagpieDialog({
             const selected = magpieApps.find((item) => item === value)
             if (selected && selected !== app) {
               setApp(selected)
-              setName(`My ${selected}`)
+              setCustomName(null)
+              setProtocol(defaultHarnessProtocol)
               setModel(null)
             }
           }}
           className='flex flex-wrap gap-4'
         >
-          {magpieApps.map((item) => (
+          {magpieApps.map((item, index) => (
             <div key={item} className='flex items-center gap-2'>
-              <RadioGroupItem id={`magpie-app-${item}`} value={item} />
-              <Label htmlFor={`magpie-app-${item}`} className='cursor-pointer'>
+              <RadioGroupItem id={`magpie-app-${index}`} value={item} />
+              <Label htmlFor={`magpie-app-${index}`} className='cursor-pointer'>
                 {t(item)}
               </Label>
             </div>
           ))}
         </RadioGroup>
+        {app === 'DeepSeek' && (
+          <FieldDescription>
+            {t('After importing, select this model for DeepSeek in Magpie.')}
+          </FieldDescription>
+        )}
       </div>
       <div className='space-y-2'>
         <Label htmlFor='magpie-name' required>
@@ -139,11 +157,14 @@ export function MagpieDialog({
         <Input
           id='magpie-name'
           value={name}
-          placeholder={`My ${app}`}
+          placeholder={defaultName}
           maxLength={80}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => setCustomName(event.target.value)}
         />
       </div>
+      {app === 'DeepSeek' && (
+        <HarnessProtocolField value={protocol} onChange={setProtocol} />
+      )}
       <div className='space-y-2'>
         <Label htmlFor='magpie-model' required>
           {t('Model')}
