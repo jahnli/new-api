@@ -94,6 +94,7 @@ export function RequestContentDialog(props: RequestContentDialogProps) {
         <div className='shrink-0 border-b pb-3'>
           <div className='flex flex-wrap items-start justify-between gap-3'>
             <LogUserIdentity
+              size='default'
               userId={props.user.id}
               username={props.user.username}
               displayName={props.user.display_name}

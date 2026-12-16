@@ -9,7 +9,7 @@
 - 使用与审计保存原始 User-Agent，最多 512 个 Unicode 字符；新审计只写顶层字段，旧重复元数据兼容读取，错误日志同步记录客户端信息，仅影响新记录。
 - 普通日志支持时间、类型、角色、用户、分组、渠道、请求及上游请求 ID 筛选。模型可多选或自定义，逗号多值作 OR 匹配；渠道可搜索下拉，启用、优先级及权重排序，后端兼容 ID 精确和名称不区分大小写包含匹配。
 - 渠道位于主筛选，请求 ID 位于默认收起的高级筛选；保留手动展开，不显示条件数徽章。普通日志中，管理员的「全部 / 仅自己」切换位于桌面筛选栏顶部右侧，紧邻「展开 / 收起」按钮，收起高级筛选时仍可切换。移动端在筛选抽屉中切换。日志类型分页独立，默认每页 10 条，详情固定右侧。
-- 普通日志桌面端的「模型」列默认宽度为 200px。「渠道」列仅超级管理员可见，默认宽度和最大宽度均为 90px。
+- 普通日志桌面端的「模型」列默认宽度为 200px，「IP 地址」列为 140px。「令牌」列默认宽度和最大宽度均为 95px，名称和分组信息超出时截断。「渠道」列仅超级管理员可见，默认宽度和最大宽度均为 90px。
 - 渠道、重试链和分组倍率等敏感详情仅超级管理员可见；订阅消费金额及来源持续展示，保留工具附加费标记。模型下方的请求处理标记直接显示「已处理 · 插件名称」，多个名称去重后合并显示，长名称可悬停查看完整内容。
 
 ## 模型映射与请求协议
@@ -34,7 +34,7 @@
 - `RecordRequestMessageEnabled` 默认关闭，在安全审计设置中独立配置；中继异步保存文本、多模态占位、生图/编辑 Prompt 及请求参数，按 request_id 关联日志并截断超长内容。
 - Responses WebSocket 的首次请求及连接复用后的每次 `response.create` 均使用同一采集逻辑，按该次请求 ID 留存用户输入和参数，标记为流式请求；没有可留存用户输入时不写入记录，渠道重试不重复采集。仅对开启留存后的新请求生效，历史缺失内容不会自动补回。
 - 管理端批量读取与通知接口仅超级管理员可用，POST body 承载批量 ID；普通日志界面非超级管理员或演示模式不加载、不开放完整内容入口。
-- 摘要仅截断展示，点击查看完整会话。弹框支持整组展开/收起、逐消息复制反馈，消息、请求参数与运行信息独立滚动；运行信息按权限展示耗时、Token、费用、渠道、令牌、映射、IP 等。
+- 摘要仅截断展示，点击查看完整会话。请求内容弹框顶部使用中号用户头像。弹框支持整组展开/收起、逐消息复制反馈，消息、请求参数与运行信息独立滚动。运行信息按权限展示耗时、Token、费用、渠道、令牌、映射、IP 等。
 
 ## 审计分类与异常时段
 
@@ -72,7 +72,7 @@
 - `model/security_audit.go`、`controller/security_audit.go`、`setting/system_setting/audit_setting.go`：异常时段与配置兼容。
 - `service/request_notice.go`、`service/feishu_department.go`：公司路由、预览与通知；`common/smtp_audit.go`、`model/smtp_audit.go`、`service/system_task.go`：SMTP 审计。
 - `web/src/features/usage-logs/`、`web/src/features/security-audit/`、`web/src/features/system-settings/security/`：页面与配置。公共提示规则见 [#039](039-user-management-table.md)。
-- `web/src/features/usage-logs/components/columns/common-logs-columns.tsx` 设置桌面端模型与渠道列宽，`usage-logs-table.tsx` 控制渠道列的可见范围。
+- `web/src/features/usage-logs/components/columns/common-logs-columns.tsx` 设置桌面端模型、渠道、IP 地址和令牌列宽，`usage-logs-table.tsx` 控制渠道列的可见范围。
 - `web/src/features/usage-logs/components/log-request-transport-badge.tsx` 统一判断并显示传输协议，由 `columns/common-logs-columns.tsx`、`common-log-mobile-card.tsx`、`dialogs/details-dialog.tsx` 和 `dialogs/request-log-summary.tsx` 复用；`dialogs/request-content-dialog.tsx` 将请求 ID 传给右侧运行信息，用于识别 WebSocket 后缀。
 - `router/relay-router.go` 和 `controller/responses_websocket.go` 接入 `middleware/request_size.go`，通过 `constant/context_key.go` 中的上下文键传递大小，`model/log.go` 写入日志。
 - `web/src/i18n/locales/{en,zh,zh-TW,fr,ja,ru,vi}.json`：协议标签、「请求协议」行标题及「请求体大小」提示覆盖七种界面语言。

@@ -1083,7 +1083,7 @@ export function useCommonLogsColumns(
             />
           )
         },
-        size: 130,
+        size: 140,
       },
       {
         accessorKey: 'token_name',
@@ -1107,7 +1107,7 @@ export function useCommonLogsColumns(
           }
           if (groupRatioText) metaParts.push(groupRatioText)
           return (
-            <div className='flex max-w-[105px] min-w-0 flex-col gap-0.5'>
+            <div className='flex max-w-[95px] min-w-0 flex-col gap-0.5'>
               <StatusBadge
                 label={displayName}
                 icon={KeyRound}
@@ -1126,8 +1126,8 @@ export function useCommonLogsColumns(
             </div>
           )
         },
-        size: 105,
-        maxSize: 105,
+        size: 95,
+        maxSize: 95,
       },
       {
         accessorKey: 'content',
