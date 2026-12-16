@@ -1,10 +1,6 @@
-import {
-  Check,
-  ChevronDown,
-  ChevronsDown,
-  ChevronsUp,
-  Copy,
-} from 'lucide-react'
+import { UnfoldLessIcon, UnfoldMoreIcon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Check, ChevronDown, Copy } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -78,6 +74,13 @@ export function RequestContentDialog(props: RequestContentDialogProps) {
   const allMessagesExpanded = entries.every(
     (entry) => messageOpenState[entry.key] !== false
   )
+  const toggleAllMessages = (): void => {
+    setMessageOpenState(
+      allMessagesExpanded
+        ? Object.fromEntries(entries.map(({ key }) => [key, false]))
+        : {}
+    )
+  }
 
   return (
     <Dialog
@@ -161,35 +164,24 @@ export function RequestContentDialog(props: RequestContentDialogProps) {
 
         <div className='grid min-h-0 flex-1 grid-cols-1 grid-rows-2 gap-4 overflow-hidden md:grid-cols-[minmax(0,1fr)_minmax(12rem,0.42fr)] md:grid-rows-[minmax(0,1fr)]'>
           <div className='h-full min-h-0 [scrollbar-gutter:stable] overflow-y-scroll overscroll-contain pr-3'>
-            <div className='space-y-3'>
-              {entries.length > 1 && (
-                <div className='bg-background/95 sticky top-0 z-10 flex justify-end pb-1 backdrop-blur-sm'>
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='sm'
-                    className='text-muted-foreground hover:text-foreground h-8 rounded-full px-3 shadow-sm'
-                    onClick={() => {
-                      if (allMessagesExpanded) {
-                        setMessageOpenState(
-                          Object.fromEntries(
-                            entries.map((entry) => [entry.key, false])
-                          )
-                        )
-                        return
-                      }
-                      setMessageOpenState({})
-                    }}
-                  >
-                    {allMessagesExpanded ? (
-                      <ChevronsUp data-icon='inline-start' />
-                    ) : (
-                      <ChevronsDown data-icon='inline-start' />
-                    )}
-                    {t(allMessagesExpanded ? 'Collapse All' : 'Expand All')}
-                  </Button>
-                </div>
-              )}
+            {entries.length > 1 && (
+              <div className='bg-popover sticky top-0 z-10 flex justify-end pb-3'>
+                <Button
+                  type='button'
+                  variant='secondary'
+                  size='sm'
+                  onClick={toggleAllMessages}
+                >
+                  <HugeiconsIcon
+                    icon={allMessagesExpanded ? UnfoldLessIcon : UnfoldMoreIcon}
+                    data-icon='inline-start'
+                    aria-hidden='true'
+                  />
+                  {allMessagesExpanded ? t('Collapse All') : t('Expand All')}
+                </Button>
+              </div>
+            )}
+            <div className='flex flex-col gap-3'>
               {entries.map((entry) => (
                 <Collapsible
                   key={entry.key}
