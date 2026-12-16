@@ -48,6 +48,8 @@ interface RequestNoticeButtonProps {
   modelName: string
   createdAt: number
   client?: string
+  requestPath?: string
+  relayFormat?: string
 }
 
 export function RequestNoticeButton(props: RequestNoticeButtonProps) {
@@ -60,6 +62,7 @@ export function RequestNoticeButton(props: RequestNoticeButtonProps) {
   const [targetVendorId, setTargetVendorId] = useState('')
   const canNotify = props.userId > 0
   const isModelSwitch = notificationType === 'model_switch'
+  const isProtocolSwitch = notificationType === 'openai_responses'
   const vendorsQuery = useQuery({
     queryKey: ['request-notice-vendors'],
     queryFn: async () => {
@@ -96,6 +99,8 @@ export function RequestNoticeButton(props: RequestNoticeButtonProps) {
   const notificationPayload: NotifyViolationRequest = {
     notification_type: notificationType,
     target_vendor_id: isModelSwitch ? Number(targetVendorId) : undefined,
+    request_path: isProtocolSwitch ? props.requestPath : undefined,
+    relay_format: isProtocolSwitch ? props.relayFormat : undefined,
     language: i18n.resolvedLanguage || i18n.language,
     client: props.client,
     request_id: props.requestId,
@@ -220,7 +225,7 @@ export function RequestNoticeButton(props: RequestNoticeButtonProps) {
               },
               {
                 value: 'openai_responses',
-                label: t('Protocol switch notice'),
+                label: t('Switch protocol'),
                 icon: Route,
               },
             ].map((option) => (

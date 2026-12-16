@@ -25,6 +25,8 @@ type notifyRequestMessageViolationRequest struct {
 	TargetVendorId   int    `json:"target_vendor_id"`
 	Language         string `json:"language"`
 	Client           string `json:"client"`
+	RequestPath      string `json:"request_path"`
+	RelayFormat      string `json:"relay_format"`
 	RequestId        string `json:"request_id"`
 	UserId           int    `json:"user_id"`
 	ModelName        string `json:"model_name"`
@@ -143,7 +145,7 @@ func requestMessageNotice(c *gin.Context, previewOnly bool) {
 		return
 	}
 
-	targetVendorName := ""
+	options := service.RequestNoticeOptions{RequestPath: request.RequestPath, RelayFormat: request.RelayFormat}
 	if request.NotificationType == service.RequestNoticeModelSwitch {
 		vendor, err := model.GetVendorByID(request.TargetVendorId)
 		if err != nil {
@@ -154,7 +156,7 @@ func requestMessageNotice(c *gin.Context, previewOnly bool) {
 			common.ApiErrorT(c, "The selected vendor has no available model series")
 			return
 		}
-		targetVendorName = vendor.Name
+		options.TargetVendorName = vendor.Name
 	}
 
 	user, err := model.GetUserById(request.UserId, false)
@@ -172,7 +174,7 @@ func requestMessageNotice(c *gin.Context, previewOnly bool) {
 	if lang == "" {
 		lang = i18n.StatedLang(c)
 	}
-	preview, err := service.BuildRequestNoticePreview(requestTime, request.RequestId, request.ModelName, request.NotificationType, request.Client, lang, targetVendorName)
+	preview, err := service.BuildRequestNoticePreview(requestTime, request.RequestId, request.ModelName, request.NotificationType, request.Client, lang, options)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -189,7 +191,7 @@ func requestMessageNotice(c *gin.Context, previewOnly bool) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 90*time.Second)
 	defer cancel()
 	ctx = common.WithSMTPAudit(ctx, common.SMTPAuditMetadata{Purpose: "request_notice", UserID: user.Id})
-	if err := service.SendRequestNotice(ctx, message, requestTime, request.RequestId, request.ModelName, request.NotificationType, request.Client, lang, targetVendorName); err != nil {
+	if err := service.SendRequestNotice(ctx, message, preview, request.NotificationType); err != nil {
 		common.ApiError(c, err)
 		return
 	}

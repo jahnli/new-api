@@ -693,6 +693,8 @@ export interface RequestNoticePreview {
 export interface NotifyViolationRequest {
   notification_type: RequestNotificationType
   target_vendor_id?: number
+  request_path?: string
+  relay_format?: string
   language?: string
   client?: string
   request_id: string

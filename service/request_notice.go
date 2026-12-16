@@ -11,6 +11,44 @@ import (
 	"gorm.io/gorm"
 )
 
+type RequestNoticeOptions struct {
+	TargetVendorName string
+	RequestPath      string
+	RelayFormat      string
+}
+
+// Use the incoming protocol, even when the gateway converted the request upstream.
+func (options RequestNoticeOptions) currentProtocol() string {
+	path, _, _ := strings.Cut(strings.TrimSpace(options.RequestPath), "?")
+	switch strings.TrimSuffix(path, "/") {
+	case "/v1/chat/completions", "/pg/chat/completions":
+		return "OpenAI Chat Completions"
+	case "/v1/completions":
+		return "OpenAI Completions"
+	case "/v1/responses", "/v1/responses/compact":
+		return "OpenAI Responses"
+	case "/v1/messages":
+		return "Anthropic Messages"
+	}
+	if strings.HasPrefix(path, "/v1beta/models/") || strings.HasPrefix(path, "/v1/models/") {
+		return "Google Gemini"
+	}
+
+	// Request messages store format IDs, while conversion logs store display names.
+	switch strings.ToLower(strings.TrimSpace(options.RelayFormat)) {
+	case "openai", "openai compatible":
+		return "OpenAI Chat Completions"
+	case "openai_responses", "openai_responses_compaction", "openai responses":
+		return "OpenAI Responses"
+	case "claude", "claude messages":
+		return "Anthropic Messages"
+	case "gemini", "google gemini":
+		return "Google Gemini"
+	default:
+		return ""
+	}
+}
+
 // PrepareUserRequestNotice resolves the recipient's company for both preview and
 // delivery. Missing company/platform assignments use email; broken configured
 // platforms must be fixed rather than silently switching delivery channels.

@@ -243,7 +243,7 @@ func SendOffHoursViolationNotice(ctx context.Context, user *model.User, preview 
 	if !notificationPlatformIDPattern.MatchString(openID) || strings.EqualFold(strings.TrimPrefix(openID, "@"), "all") || openID == "0" {
 		return common.NewMessage("The user has no valid identity for the company platform")
 	}
-	return sendNoticePreview(ctx, NotificationMessage{
+	return SendRequestNotice(ctx, NotificationMessage{
 		Channel: model.CompanyPlatformFeishu, CompanyID: company.Id, Recipients: []string{openID},
 	}, preview, RequestNoticeOffHours)
 }
@@ -282,7 +282,7 @@ type RequestNoticePreview struct {
 	FieldIcons []string             `json:"field_icons,omitempty"`
 }
 
-func BuildRequestNoticePreview(requestTime string, requestID string, modelName string, notificationType string, client string, lang string, targetVendorName string) (*RequestNoticePreview, error) {
+func BuildRequestNoticePreview(requestTime string, requestID string, modelName string, notificationType string, client string, lang string, options RequestNoticeOptions) (*RequestNoticePreview, error) {
 	if strings.TrimSpace(modelName) == "" {
 		modelName = "-"
 	}
@@ -315,7 +315,7 @@ func BuildRequestNoticePreview(requestTime string, requestID string, modelName s
 			advice = append(advice, i18n.TranslateRequestNotice(lang, key))
 		}
 	case RequestNoticeModelSwitch:
-		targetVendorName = strings.TrimSpace(targetVendorName)
+		targetVendorName := strings.TrimSpace(options.TargetVendorName)
 		if targetVendorName == "" {
 			return nil, common.NewMessage("Select a target model series")
 		}
@@ -332,10 +332,18 @@ func BuildRequestNoticePreview(requestTime string, requestID string, modelName s
 		imageURL = "/notice/client-model-match.png"
 	case RequestNoticeOpenAIResponses:
 		title = i18n.TranslateRequestNotice(lang, "request_notice.openai_responses_title")
-		content = i18n.TranslateRequestNotice(lang, "request_notice.openai_responses_content")
-		advice = append(advice, i18n.TranslateRequestNotice(lang, "request_notice.openai_responses_advice"))
+		if protocol := options.currentProtocol(); protocol != "" {
+			content = i18n.TranslateRequestNotice(lang, "request_notice.protocol_current", map[string]any{"Protocol": protocol})
+		} else {
+			content = i18n.TranslateRequestNotice(lang, "request_notice.protocol_unknown")
+		}
+		subtitle = i18n.TranslateRequestNotice(lang, "request_notice.protocol_mismatch_reason")
+		advice = []string{
+			i18n.TranslateRequestNotice(lang, "request_notice.protocol_gpt_advice"),
+			i18n.TranslateRequestNotice(lang, "request_notice.protocol_claude_advice"),
+		}
 		template = "orange"
-		imageURL = "/notice/client-model-match.png"
+		imageURL = "/notice/protocol-switch.png"
 	default:
 		return nil, fmt.Errorf("invalid notification type")
 	}
@@ -357,15 +365,7 @@ func BuildRequestNoticeCard(requestTime string, requestID string, modelName stri
 	return buildRequestNoticeCard(requestTime, requestID, modelName, notificationType, client, lang, targetVendorName, "", nil)
 }
 
-func SendRequestNotice(ctx context.Context, message NotificationMessage, requestTime string, requestID string, modelName string, notificationType string, client string, lang string, targetVendorName string) error {
-	preview, err := BuildRequestNoticePreview(requestTime, requestID, modelName, notificationType, client, lang, targetVendorName)
-	if err != nil {
-		return err
-	}
-	return sendNoticePreview(ctx, message, preview, notificationType)
-}
-
-func sendNoticePreview(ctx context.Context, message NotificationMessage, preview *RequestNoticePreview, notificationType string) error {
+func SendRequestNotice(ctx context.Context, message NotificationMessage, preview *RequestNoticePreview, notificationType string) error {
 	if message.Channel != model.CompanyPlatformFeishu {
 		_, err := SendNotificationMessage(ctx, message, message.Recipients[0])
 		return err
@@ -454,7 +454,7 @@ func sendNoticePreview(ctx context.Context, message NotificationMessage, preview
 }
 
 func buildRequestNoticeCard(requestTime string, requestID string, modelName string, notificationType string, client string, lang string, targetVendorName string, imageKey string, iconKeys []string) (string, error) {
-	preview, err := BuildRequestNoticePreview(requestTime, requestID, modelName, notificationType, client, lang, targetVendorName)
+	preview, err := BuildRequestNoticePreview(requestTime, requestID, modelName, notificationType, client, lang, RequestNoticeOptions{TargetVendorName: targetVendorName})
 	if err != nil {
 		return "", err
 	}
@@ -474,16 +474,25 @@ func buildNoticePreviewCard(preview *RequestNoticePreview, notificationType stri
 			textColumn["elements"] = []map[string]any{{"tag": "div", "text": map[string]string{"tag": "plain_text", "content": preview.Content, "text_size": "heading"}}}
 		}
 		if preview.Subtitle != "" {
-			textColumn["elements"] = append(textColumn["elements"].([]map[string]any), map[string]any{"tag": "div", "text": map[string]string{"tag": "plain_text", "content": preview.Subtitle, "text_color": "grey"}})
+			subtitle := map[string]string{"tag": "plain_text", "content": preview.Subtitle}
+			if notificationType != RequestNoticeOpenAIResponses {
+				subtitle["text_color"] = "grey"
+			}
+			textColumn["elements"] = append(textColumn["elements"].([]map[string]any), map[string]any{"tag": "div", "text": subtitle})
 		}
 		for i, text := range preview.Advice {
 			adviceColumns := []map[string]any{}
-			if i+4 < len(iconKeys) {
+			iconIndex := len(preview.Fields) + i
+			if isGuidance {
+				// Guidance lines share a single uploaded reminder icon.
+				iconIndex = len(preview.Fields)
+			}
+			if iconIndex < len(iconKeys) {
 				iconSize := "24px 24px"
 				if isGuidance {
 					iconSize = "20px 20px"
 				}
-				adviceColumns = append(adviceColumns, map[string]any{"tag": "column", "width": "auto", "elements": []map[string]any{{"tag": "img", "img_key": iconKeys[i+4], "alt": map[string]string{"tag": "plain_text", "content": text}, "transparent": true, "preview": false, "scale_type": "crop_center", "size": iconSize}}})
+				adviceColumns = append(adviceColumns, map[string]any{"tag": "column", "width": "auto", "elements": []map[string]any{{"tag": "img", "img_key": iconKeys[iconIndex], "alt": map[string]string{"tag": "plain_text", "content": text}, "transparent": true, "preview": false, "scale_type": "crop_center", "size": iconSize}}})
 			}
 			adviceColumns = append(adviceColumns, map[string]any{"tag": "column", "width": "weighted", "weight": 1, "vertical_align": "center", "elements": []map[string]any{{"tag": "div", "text": map[string]string{"tag": "plain_text", "content": text}}}})
 			textColumn["elements"] = append(textColumn["elements"].([]map[string]any), map[string]any{"tag": "column_set", "columns": adviceColumns})

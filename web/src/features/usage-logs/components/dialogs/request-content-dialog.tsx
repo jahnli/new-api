@@ -21,6 +21,7 @@ import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { formatTimestampToDate } from '@/lib/format'
 
 import type { UsageLog } from '../../data/schema'
+import { parseLogOther } from '../../lib/format'
 import type { RequestMessage } from '../../types'
 import { LogUserIdentity } from '../log-user-identity'
 import { parseUserMessages } from '../request-messages-provider'
@@ -148,6 +149,10 @@ export function RequestContentDialog(props: RequestContentDialogProps) {
                 modelName={props.requestMessage.model_name || ''}
                 createdAt={props.requestMessage.created_at || 0}
                 client={props.client}
+                requestPath={
+                  parseLogOther(props.log?.other ?? '')?.request_path
+                }
+                relayFormat={props.requestMessage.relay_format}
               />
             )}
           </div>

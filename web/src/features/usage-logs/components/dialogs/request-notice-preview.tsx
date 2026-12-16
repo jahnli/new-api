@@ -1,4 +1,4 @@
-import { RefreshCw, ShieldAlert } from 'lucide-react'
+import { ShieldAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
@@ -14,13 +14,14 @@ export function RequestNoticePreviewCard(props: {
   const isClientModelMatch =
     props.preview.image_url === '/notice/client-model-match.png'
   const isModelSwitch = props.preview.image_url === '/notice/model-switch.png'
-  const isModelGuidance = isClientModelMatch || isModelSwitch
-  const NoticeIcon = isModelGuidance ? RefreshCw : ShieldAlert
+  const isProtocolSwitch =
+    props.preview.image_url === '/notice/protocol-switch.png'
+  const isGuidance = isClientModelMatch || isModelSwitch || isProtocolSwitch
 
   if (
     props.preview.image_url === '/notice/non-work.png' ||
     props.preview.image_url === '/notice/security-alert/logo.png' ||
-    isModelGuidance ||
+    isGuidance ||
     props.preview.image_url === '/notice/frequent-request.png'
   ) {
     const icons = props.preview.field_icons ?? [
@@ -58,7 +59,12 @@ export function RequestNoticePreviewCard(props: {
                   {props.preview.content}
                 </h3>
                 {props.preview.subtitle && (
-                  <p className='text-sm leading-relaxed text-[#8f959e]'>
+                  <p
+                    className={cn(
+                      'text-sm leading-relaxed',
+                      !isProtocolSwitch && 'text-[#8f959e]'
+                    )}
+                  >
                     {props.preview.subtitle}
                   </p>
                 )}
@@ -71,14 +77,14 @@ export function RequestNoticePreviewCard(props: {
                       >
                         <img
                           src={
-                            isModelGuidance
+                            isGuidance
                               ? '/notice/warn/alarm.png'
                               : `/notice/security-alert/${['key.png', 'prohibition.png', 'security.png'][index]}`
                           }
                           alt=''
                           className={cn(
                             'shrink-0',
-                            isModelGuidance ? 'size-5' : 'size-6'
+                            isGuidance ? 'size-5' : 'size-6'
                           )}
                         />
                         <span>{text}</span>
@@ -134,7 +140,10 @@ export function RequestNoticePreviewCard(props: {
           )}
         >
           <h3 className='flex items-start gap-2 text-base font-semibold'>
-            <NoticeIcon className='mt-0.5 size-5 shrink-0' aria-hidden='true' />
+            <ShieldAlert
+              className='mt-0.5 size-5 shrink-0'
+              aria-hidden='true'
+            />
             {props.preview.title}
           </h3>
         </CardHeader>
