@@ -7,7 +7,6 @@ import { z } from 'zod'
 import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
-import { FieldDescription } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
@@ -21,6 +20,7 @@ import {
 import {
   defaultHarnessProtocol,
   type HarnessProtocol,
+  providerImportApps,
 } from '../../lib/provider-import'
 import type { ApiKey } from '../../types'
 import { HarnessProtocolField } from './harness-protocol-field'
@@ -46,7 +46,7 @@ export function MagpieDialog({
     defaultHarnessProtocol
   )
   const [model, setModel] = useState<string | null>(null)
-  const defaultName = app === 'DeepSeek' ? t('My DeepSeek') : `My ${app}`
+  const defaultName = providerImportApps[app].defaultName
   const name = customName ?? defaultName
   const models = useQuery({
     queryKey: ['magpie-import-models', token.id],
@@ -106,8 +106,8 @@ export function MagpieDialog({
         if (!open) onClose()
       }}
       title={t('Import to Magpie')}
-      contentClassName='sm:max-w-md'
-      bodyClassName='space-y-4'
+      contentClassName='gap-6 sm:max-w-152'
+      bodyClassName='flex flex-col gap-6 py-3 sm:py-5'
       footer={
         <>
           <Button variant='outline' onClick={onClose}>
@@ -133,29 +133,23 @@ export function MagpieDialog({
               setModel(null)
             }
           }}
-          className='flex flex-wrap gap-4'
+          className='flex flex-wrap gap-x-6 gap-y-4'
         >
           {magpieApps.map((item, index) => (
             <div key={item} className='flex items-center gap-2'>
               <RadioGroupItem id={`magpie-app-${index}`} value={item} />
               <Label htmlFor={`magpie-app-${index}`} className='cursor-pointer'>
-                {t(item)}
+                {providerImportApps[item].label}
               </Label>
             </div>
           ))}
         </RadioGroup>
-        {app === 'DeepSeek' && (
-          <FieldDescription>
-            {t('After importing, select this model for DeepSeek in Magpie.')}
-          </FieldDescription>
-        )}
       </div>
       <div className='space-y-2'>
-        <Label htmlFor='magpie-name' required>
-          {t('Name')}
-        </Label>
+        <Label htmlFor='magpie-name'>{t('Name')}</Label>
         <Input
           id='magpie-name'
+          required
           value={name}
           placeholder={defaultName}
           maxLength={80}

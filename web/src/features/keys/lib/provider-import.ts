@@ -1,3 +1,10 @@
+export const providerImportApps = {
+  Codex: { label: 'ChatGPT', defaultName: 'My ChatGPT' },
+  Claude: { label: 'Claude', defaultName: 'My Claude' },
+  Gemini: { label: 'Gemini', defaultName: 'My Gemini' },
+  DeepSeek: { label: 'DeepSeek Harness', defaultName: 'My DeepSeek' },
+} as const
+
 export const harnessProtocols = {
   responses: { apiFormat: 'openai_responses', path: '/v1' },
   chat: { apiFormat: 'openai_chat', path: '/v1' },

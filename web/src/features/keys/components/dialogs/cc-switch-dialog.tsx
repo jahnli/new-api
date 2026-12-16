@@ -36,16 +36,17 @@ import {
   defaultHarnessProtocol,
   getImportServerRoot,
   type HarnessProtocol,
+  providerImportApps,
 } from '../../lib/provider-import'
 import { HarnessProtocolField } from './harness-protocol-field'
 
 const APP_CONFIGS = {
   codex: {
-    label: 'ChatGPT',
+    ...providerImportApps.Codex,
     modelFields: [{ key: 'model', labelKey: 'Primary Model', required: true }],
   },
   claude: {
-    label: 'Claude',
+    ...providerImportApps.Claude,
     modelFields: [
       { key: 'model', labelKey: 'Primary Model', required: true },
       { key: 'haikuModel', labelKey: 'Haiku Model', required: false },
@@ -54,11 +55,11 @@ const APP_CONFIGS = {
     ],
   },
   gemini: {
-    label: 'Gemini',
+    ...providerImportApps.Gemini,
     modelFields: [{ key: 'model', labelKey: 'Primary Model', required: true }],
   },
   dsh: {
-    label: 'DeepSeek Harness',
+    ...providerImportApps.DeepSeek,
     modelFields: [{ key: 'model', labelKey: 'Primary Model', required: true }],
   },
 } as const
@@ -104,8 +105,7 @@ export function CCSwitchDialog(props: Props) {
   }, [props.open])
 
   const currentConfig = APP_CONFIGS[app]
-  const defaultName =
-    app === 'dsh' ? 'My DeepSeek' : `My ${currentConfig.label}`
+  const defaultName = currentConfig.defaultName
   const name = customName ?? defaultName
 
   const handleAppChange = (val: string) => {
@@ -199,11 +199,7 @@ export function CCSwitchDialog(props: Props) {
         </div>
 
         {app === 'dsh' && (
-          <HarnessProtocolField
-            hideChatCompletions
-            value={protocol}
-            onChange={setProtocol}
-          />
+          <HarnessProtocolField value={protocol} onChange={setProtocol} />
         )}
 
         {currentConfig.modelFields.map((field) => (

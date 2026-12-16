@@ -14,20 +14,15 @@ import {
 import type { HarnessProtocol } from '../../lib/provider-import'
 
 export function HarnessProtocolField(props: {
-  hideChatCompletions?: boolean
   value: HarnessProtocol
   onChange: (value: HarnessProtocol) => void
 }) {
   const { t } = useTranslation()
   const id = useId()
-  const options = [
+  const items = [
     { value: 'responses', label: t('OpenAI Responses') },
-    { value: 'chat', label: 'OpenAI Chat Completions' },
     { value: 'anthropic', label: t('Anthropic Messages') },
   ] as const
-  const items = props.hideChatCompletions
-    ? options.filter((option) => option.value !== 'chat')
-    : options
 
   return (
     <Field>
