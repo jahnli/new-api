@@ -49,7 +49,8 @@ function StatBadge(props: {
 export function CommonLogsStats() {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
-  const { isAdminView: isAdmin, isRootView } = useLogsViewScope()
+  const { isAdminView, isRootView } = useLogsViewScope()
+  const showTokenStats = !isAdminView || isRootView
   const searchParams = route.useSearch({
     select: (search) => ({
       startTime: search.startTime,
@@ -79,12 +80,10 @@ export function CommonLogsStats() {
             endTime: defaultTimeRange.end.getTime(),
           },
       columnFilters: [],
-      isAdmin,
+      isAdmin: isAdminView,
     })
-    // Token details and the cache hit rate are root-only badges, so only that
-    // view asks the statistics endpoint for the token breakdown.
-    return isRootView ? { ...apiParams, token_breakdown: true } : apiParams
-  }, [searchParams, defaultTimeRange, isAdmin, isRootView])
+    return showTokenStats ? { ...apiParams, token_breakdown: true } : apiParams
+  }, [searchParams, defaultTimeRange, isAdminView, showTokenStats])
 
   const {
     data: stats,
@@ -92,9 +91,9 @@ export function CommonLogsStats() {
     isError,
     refetch,
   } = useQuery({
-    queryKey: ['usage-logs-stats', 'quota-summary', isAdmin, params],
+    queryKey: ['usage-logs-stats', 'quota-summary', isAdminView, params],
     queryFn: async ({ signal }) => {
-      const result = isAdmin
+      const result = isAdminView
         ? requireServerSuccess(await getLogStats(params, signal))
         : requireServerSuccess(await getUserLogStats(params, signal))
 
@@ -146,7 +145,7 @@ export function CommonLogsStats() {
         <Skeleton className='h-7 w-[150px] rounded-md' />
         <Skeleton className='h-7 w-[100px] rounded-md' />
         <Skeleton className='h-7 w-[120px] rounded-md' />
-        {isRootView && (
+        {showTokenStats && (
           <>
             <Skeleton className='h-7 w-[150px] rounded-md' />
             <Skeleton className='h-7 w-[110px] rounded-md' />
@@ -178,7 +177,7 @@ export function CommonLogsStats() {
         value={formatNumber(stats?.tpm || 0, locale)}
         accent='bg-slate-400/70'
       />
-      {isRootView && (
+      {showTokenStats && (
         <>
           <Tooltip>
             <StatBadge
