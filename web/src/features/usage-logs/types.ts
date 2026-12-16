@@ -676,6 +676,7 @@ export type RequestNotificationType =
   | 'frequent_requests'
   | 'model_switch'
   | 'client_model_mismatch'
+  | 'openai_responses'
 
 export interface RequestNoticePreview {
   title: string

@@ -6,6 +6,7 @@ import {
   Gauge,
   MessageSquareWarning,
   MonitorCheck,
+  Route,
   ShieldAlert,
 } from 'lucide-react'
 import { useId, useState } from 'react'
@@ -184,7 +185,8 @@ export function RequestNoticeButton(props: RequestNoticeButtonProps) {
                 value === 'security_risk' ||
                 value === 'frequent_requests' ||
                 value === 'model_switch' ||
-                value === 'client_model_mismatch'
+                value === 'client_model_mismatch' ||
+                value === 'openai_responses'
               ) {
                 setNotificationType(value)
               }
@@ -215,6 +217,11 @@ export function RequestNoticeButton(props: RequestNoticeButtonProps) {
                 value: 'client_model_mismatch',
                 label: t('Client and model matching'),
                 icon: MonitorCheck,
+              },
+              {
+                value: 'openai_responses',
+                label: t('Protocol switch notice'),
+                icon: Route,
               },
             ].map((option) => (
               <div key={option.value} className='min-w-0'>

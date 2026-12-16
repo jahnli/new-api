@@ -53,7 +53,7 @@ export function RequestNoticePreviewCard(props: {
                   className='w-1/4 min-w-0 shrink-0'
                 />
               )}
-              <div className='min-w-0 space-y-2'>
+              <div className='min-w-0 space-y-2 wrap-anywhere'>
                 <h3 className='text-base leading-snug font-bold sm:text-lg'>
                   {props.preview.content}
                 </h3>

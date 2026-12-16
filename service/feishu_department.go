@@ -258,8 +258,13 @@ const (
 	RequestNoticeFrequentRequests    = "frequent_requests"
 	RequestNoticeModelSwitch         = "model_switch"
 	RequestNoticeClientModelMismatch = "client_model_mismatch"
+	RequestNoticeOpenAIResponses     = "openai_responses"
 	RequestNoticeOffHours            = "off_hours"
 )
+
+func isRequestGuidanceNotice(notificationType string) bool {
+	return notificationType == RequestNoticeModelSwitch || notificationType == RequestNoticeClientModelMismatch || notificationType == RequestNoticeOpenAIResponses
+}
 
 type RequestNoticeField struct {
 	Label string `json:"label"`
@@ -325,6 +330,12 @@ func BuildRequestNoticePreview(requestTime string, requestID string, modelName s
 		advice = append(advice, i18n.TranslateRequestNotice(lang, "request_notice.client_model_mismatch_advice"))
 		template = "orange"
 		imageURL = "/notice/client-model-match.png"
+	case RequestNoticeOpenAIResponses:
+		title = i18n.TranslateRequestNotice(lang, "request_notice.openai_responses_title")
+		content = i18n.TranslateRequestNotice(lang, "request_notice.openai_responses_content")
+		advice = append(advice, i18n.TranslateRequestNotice(lang, "request_notice.openai_responses_advice"))
+		template = "orange"
+		imageURL = "/notice/client-model-match.png"
 	default:
 		return nil, fmt.Errorf("invalid notification type")
 	}
@@ -383,8 +394,8 @@ func sendNoticePreview(ctx context.Context, message NotificationMessage, preview
 		}
 	}
 	var iconKeys []string
-	isModelGuidance := notificationType == RequestNoticeModelSwitch || notificationType == RequestNoticeClientModelMismatch
-	if notificationType == RequestNoticeNonWorkContent || notificationType == RequestNoticeSecurityRisk || isModelGuidance || notificationType == RequestNoticeFrequentRequests || notificationType == RequestNoticeOffHours {
+	isGuidance := isRequestGuidanceNotice(notificationType)
+	if notificationType == RequestNoticeNonWorkContent || notificationType == RequestNoticeSecurityRisk || isGuidance || notificationType == RequestNoticeFrequentRequests || notificationType == RequestNoticeOffHours {
 		iconDir := "warn"
 		if preview.Template == "red" {
 			iconDir = "critical"
@@ -401,7 +412,7 @@ func sendNoticePreview(ctx context.Context, message NotificationMessage, preview
 		}
 		if notificationType == RequestNoticeSecurityRisk {
 			filenames = append(filenames, "security-alert/key.png", "security-alert/prohibition.png", "security-alert/security.png")
-		} else if isModelGuidance {
+		} else if isGuidance {
 			filenames = append(filenames, "warn/alarm.png")
 		}
 		for _, filename := range filenames {
@@ -451,15 +462,15 @@ func buildRequestNoticeCard(requestTime string, requestID string, modelName stri
 }
 
 func buildNoticePreviewCard(preview *RequestNoticePreview, notificationType string, imageKey string, iconKeys []string) (string, error) {
-	isModelGuidance := notificationType == RequestNoticeModelSwitch || notificationType == RequestNoticeClientModelMismatch
-	if notificationType == RequestNoticeNonWorkContent || notificationType == RequestNoticeSecurityRisk || isModelGuidance || notificationType == RequestNoticeFrequentRequests || notificationType == RequestNoticeOffHours {
+	isGuidance := isRequestGuidanceNotice(notificationType)
+	if notificationType == RequestNoticeNonWorkContent || notificationType == RequestNoticeSecurityRisk || isGuidance || notificationType == RequestNoticeFrequentRequests || notificationType == RequestNoticeOffHours {
 		textColumn := map[string]any{
 			"tag": "column", "width": "weighted", "weight": 3, "vertical_align": "center",
 			"elements": []map[string]any{
 				{"tag": "markdown", "content": "**" + preview.Content + "**", "text_size": "heading"},
 			},
 		}
-		if isModelGuidance {
+		if isGuidance {
 			textColumn["elements"] = []map[string]any{{"tag": "div", "text": map[string]string{"tag": "plain_text", "content": preview.Content, "text_size": "heading"}}}
 		}
 		if preview.Subtitle != "" {
@@ -469,7 +480,7 @@ func buildNoticePreviewCard(preview *RequestNoticePreview, notificationType stri
 			adviceColumns := []map[string]any{}
 			if i+4 < len(iconKeys) {
 				iconSize := "24px 24px"
-				if isModelGuidance {
+				if isGuidance {
 					iconSize = "20px 20px"
 				}
 				adviceColumns = append(adviceColumns, map[string]any{"tag": "column", "width": "auto", "elements": []map[string]any{{"tag": "img", "img_key": iconKeys[i+4], "alt": map[string]string{"tag": "plain_text", "content": text}, "transparent": true, "preview": false, "scale_type": "crop_center", "size": iconSize}}})
