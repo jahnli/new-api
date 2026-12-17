@@ -3346,7 +3346,20 @@ export function ChannelMutateDrawer({
                 >
                   <div className='flex items-start justify-between gap-3'>
                     <div className='min-w-0 space-y-1'>
-                      <FormLabel required>{t('Models')}</FormLabel>
+                      <div className='flex items-center gap-2'>
+                        <FormLabel required>{t('Models')}</FormLabel>
+                        {currentModelsArray.length > 0 && (
+                          <Badge
+                            variant='secondary'
+                            aria-label={t('{{n}} model(s) selected', {
+                              n: currentModelsArray.length,
+                            })}
+                            className='h-4 min-w-4 px-1 text-[10px] tabular-nums'
+                          >
+                            {currentModelsArray.length}
+                          </Badge>
+                        )}
+                      </div>
                       <FormDescription>
                         {t(FIELD_DESCRIPTIONS.MODELS)}
                       </FormDescription>
@@ -3375,7 +3388,6 @@ export function ChannelMutateDrawer({
                       placeholder={t('Select models or add custom ones')}
                       allowCreate
                       createLabel='Add custom model "{{value}}"'
-                      maxVisibleChips={8}
                       copyChipOnClick
                     />
                   </FormControl>
