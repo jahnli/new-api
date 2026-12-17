@@ -16,7 +16,7 @@
 
 ## 模型映射与请求协议
 
-- 超级管理员可在安全审计设置的「使用日志」中切换「显示模型映射详情」（`audit_setting.show_model_mapping_details`）。保存后刷新站点状态。默认开启，旧版状态接口未返回该字段时也按开启处理。桌面端悬停模型、移动端点按模型可查看可用的请求模型、上游请求模型和响应模型。关闭后保留模型名称，隐藏映射详情和响应模型不一致提示。开关仅影响列表展示，日志记录和接口返回的模型数据不变。
+- 超级管理员可在安全审计设置的「使用日志」中切换「显示模型映射详情」（`audit_setting.show_model_mapping_details`）。保存后刷新站点状态。默认开启，旧版状态接口未返回该字段时也按开启处理。桌面端悬停模型、移动端点按模型可查看可用的请求模型、上游请求模型和响应模型。关闭后对其他用户保留模型名称，隐藏映射详情和响应模型不一致提示，设置说明同步提示超级管理员仍可查看；超级管理员自身始终可见。开关仅影响列表展示，日志记录和接口返回的模型数据不变。
 - 消费与错误日志在桌面端「客户端」列、移动端时间区域的状态旁显示协议。请求 ID 以 `-ws-数字` 结尾或路径为 `/v1/realtime` 时只显示 `WS`，悬停或键盘聚焦可查看 WebSocket 全称。其他请求有路径或已知请求体大小时显示 `HTTP`，两者均缺失时隐藏标记。
 - 请求体大小已知时，列表在 `HTTP` 旁按界面语言格式化显示大小，保留零值，悬停或用键盘聚焦数值时提示「请求体大小」。移动端仅在启用「客户端」列时显示大小。
 - 桌面端和移动端均按原始字节数为大小标签着色（1 MB = 1,000,000 字节）。小于 3 MB 保持默认色，达到 3 MB 且不足 10 MB 使用警告色，达到 10 MB 使用错误色。显示值的四舍五入不影响配色，协议标记颜色不变。
@@ -70,7 +70,7 @@
 
 ## 主要入口
 
-- `web/src/features/system-settings/security/audit-section.tsx` 保存模型映射展示选项，`controller/misc.go` 通过站点状态下发。`web/src/features/usage-logs/components/` 下的 `model-badge.tsx` 和 `common-log-mobile-card.tsx` 控制桌面与移动端展示。
+- `web/src/features/system-settings/security/audit-section.tsx` 保存模型映射展示选项，`controller/misc.go` 通过站点状态下发。`web/src/features/usage-logs/hooks/use-show-model-mapping-details.ts` 统一合并开关与超级管理员身份，`web/src/features/usage-logs/components/` 下的 `model-badge.tsx` 和 `common-log-mobile-card.tsx` 据此控制桌面与移动端展示。
 - `model/log_key_filter.go` 生成候选并按历史名称匹配日志。`router/api-router.go`、`middleware/access_token_routes.go` 和 `controller/log.go` 分别接入全部与个人范围的候选查询。
 - `web/src/features/usage-logs/components/log-key-name-filter.tsx` 与 `web/src/components/ui/combobox-input.tsx` 支持候选选择和自由输入。`web/src/routes/_authenticated/usage-logs/$section.tsx` 校验可恢复的密钥名称、所属用户 ID 与用户名。
 - `web/src/features/usage-logs/` 下的 `api.ts`、`types.ts`、`lib/filter.ts` 与 `lib/utils.ts` 传递候选与查询参数，`components/common-logs-stats.tsx` 和 `components/usage-logs-table.tsx` 应用当前筛选及查看范围。七种界面语言均提供「API 密钥名称」标签。

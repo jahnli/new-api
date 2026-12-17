@@ -37,9 +37,9 @@ import { DEMO_MODE_MASK } from '@/lib/demo-mode'
 import { formatLogQuota, formatTimestampToDate } from '@/lib/format'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
-import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import type { UsageLog } from '../data/schema'
+import { useShowModelMappingDetails } from '../hooks/use-show-model-mapping-details'
 import { formatModelName, logTokenName, parseLogOther } from '../lib/format'
 import {
   getLogTypeConfig,
@@ -84,9 +84,7 @@ export function CommonLogMobileCard<TData>(props: {
   const displayable = isDisplayableLogType(log.type)
   const timing = isTimingLogType(log.type)
   const model = formatModelName(log)
-  const showModelMappingDetails = useSystemConfigStore(
-    (state) => state.config.showModelMappingDetails !== false
-  )
+  const showModelMappingDetails = useShowModelMappingDetails()
   const config = getLogTypeConfig(log.type, other)
   const group = log.group || other?.group || ''
   const groupRatio =

@@ -217,9 +217,14 @@ export function AuditSection({ defaultValues }: AuditSectionProps) {
                       controlId='show-model-mapping-details'
                       className='px-5 py-5'
                       label={t('Show model mapping details')}
-                      description={t(
-                        'Show the requested model, upstream model, and response model in the Model column of usage logs.'
-                      )}
+                      description={
+                        <>
+                          {t(
+                            'Show the requested model, upstream model, and response model in the Model column of usage logs.'
+                          )}{' '}
+                          {t('Super admins can always see these details.')}
+                        </>
+                      }
                       checked={field.value}
                       onCheckedChange={field.onChange}
                     />
