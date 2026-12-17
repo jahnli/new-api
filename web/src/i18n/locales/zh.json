@@ -5355,6 +5355,7 @@
     "Override user quota": "覆盖用户额度",
     "overrides for matching model prefix.": "为匹配模型前缀的覆盖价。",
     "Overrode user quota from {{from}} to {{to}}": "覆盖用户额度，从 {{from}} 改为 {{to}}",
+    "Oversized request body notice": "请求体过大通知",
     "Overview": "概览",
     "Overview Department Level": "数据总览可见级别",
     "Overview Visible Departments": "数据总览可见部门",

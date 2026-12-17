@@ -5355,6 +5355,7 @@
     "Override user quota": "Ghi đè hạn mức người dùng",
     "overrides for matching model prefix.": "ghi đè theo tiền tố model tương ứng.",
     "Overrode user quota from {{from}} to {{to}}": "Đã ghi đè hạn mức người dùng từ {{from}} thành {{to}}",
+    "Oversized request body notice": "Thông báo nội dung yêu cầu quá lớn",
     "Overview": "Tổng quan",
     "Overview Department Level": "Cấp phòng ban hiển thị trong tổng quan",
     "Overview Visible Departments": "Phòng ban hiển thị trong Tổng quan dữ liệu",

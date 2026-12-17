@@ -17,8 +17,7 @@ import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { formatTimestampToDate } from '@/lib/format'
 
 import type { UsageLog } from '../../data/schema'
-import { parseLogOther } from '../../lib/format'
-import type { RequestMessage } from '../../types'
+import type { LogOtherData, RequestMessage } from '../../types'
 import { LogUserIdentity } from '../log-user-identity'
 import { parseUserMessages } from '../request-messages-provider'
 import { RequestLogSummary } from './request-log-summary'
@@ -29,7 +28,7 @@ interface RequestContentDialogProps {
   user: UserColumnRow
   /** 同一次请求的日志行，用于展示用量、费用、耗时等运行信息 */
   log?: UsageLog
-  client?: string
+  other?: LogOtherData | null
   open: boolean
   onOpenChange: (open: boolean) => void
 }
@@ -138,10 +137,12 @@ export function RequestContentDialog(props: RequestContentDialogProps) {
                   </Button>
                 </TextTooltip>
               </div>
-              {props.client && (
+              {props.other?.user_agent && (
                 <div className='text-muted-foreground flex min-w-0 items-start gap-1 text-sm'>
                   <span className='shrink-0'>{t('Client')}:</span>
-                  <span className='min-w-0 break-all'>{props.client}</span>
+                  <span className='min-w-0 break-all'>
+                    {props.other.user_agent}
+                  </span>
                 </div>
               )}
             </LogUserIdentity>
@@ -152,11 +153,8 @@ export function RequestContentDialog(props: RequestContentDialogProps) {
                 userId={props.requestMessage.user_id}
                 modelName={props.requestMessage.model_name || ''}
                 createdAt={props.requestMessage.created_at || 0}
-                client={props.client}
-                requestPath={
-                  parseLogOther(props.log?.other ?? '')?.request_path
-                }
                 relayFormat={props.requestMessage.relay_format}
+                other={props.other ?? null}
               />
             )}
           </div>

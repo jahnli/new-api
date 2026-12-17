@@ -979,7 +979,7 @@ export function useCommonLogsColumns(
             )
           }
 
-          const client = parseLogOther(log.other)?.user_agent
+          const other = parseLogOther(log.other)
           const messages = parseUserMessages(requestMessage.user_content)
           const latestMessage = messages.at(-1) ?? ''
 
@@ -1019,7 +1019,7 @@ export function useCommonLogsColumns(
                   open_id: log.open_id || undefined,
                   gender: log.gender,
                 }}
-                client={client ? String(client) : undefined}
+                other={other}
                 open={dialogOpen}
                 onOpenChange={setDialogOpen}
               />

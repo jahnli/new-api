@@ -678,6 +678,7 @@ export type RequestNotificationType =
   | 'model_switch'
   | 'client_model_mismatch'
   | 'openai_responses'
+  | 'request_body_too_large'
 
 export interface RequestNoticePreview {
   title: string
@@ -695,6 +696,7 @@ export interface NotifyViolationRequest {
   target_vendor_id?: number
   request_path?: string
   relay_format?: string
+  request_size?: number
   language?: string
   client?: string
   request_id: string

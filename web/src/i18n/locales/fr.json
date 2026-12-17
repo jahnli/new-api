@@ -5355,6 +5355,7 @@
     "Override user quota": "Remplacer le quota utilisateur",
     "overrides for matching model prefix.": "remplace le tarif si le modèle a ce préfixe.",
     "Overrode user quota from {{from}} to {{to}}": "Quota de l'utilisateur remplacé de {{from}} à {{to}}",
+    "Oversized request body notice": "Corps de requête trop volumineux",
     "Overview": "Vue d'ensemble",
     "Overview Department Level": "Niveau de département visible",
     "Overview Visible Departments": "Départements visibles dans la vue d’ensemble",

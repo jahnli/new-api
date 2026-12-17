@@ -15,6 +15,7 @@ type RequestNoticeOptions struct {
 	TargetVendorName string
 	RequestPath      string
 	RelayFormat      string
+	RequestSize      int64
 }
 
 // Use the incoming protocol, even when the gateway converted the request upstream.

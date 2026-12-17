@@ -5355,6 +5355,7 @@
     "Override user quota": "Заменить квоту пользователя",
     "overrides for matching model prefix.": "переопределяет цену по совпавшему префиксу модели.",
     "Overrode user quota from {{from}} to {{to}}": "Квота пользователя изменена с {{from}} на {{to}}",
+    "Oversized request body notice": "Слишком большое тело запроса",
     "Overview": "Обзор",
     "Overview Department Level": "Видимый уровень отдела",
     "Overview Visible Departments": "Видимые отделы в обзоре данных",
