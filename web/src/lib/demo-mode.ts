@@ -10,9 +10,12 @@ export function getDemoModeUsername(
   return demoMode ? DEMO_MODE_USERNAME_MASK : username
 }
 
-export function maskFormattedCurrencyAmount(value: string): string {
+export function maskFormattedCurrencyAmount(
+  value: string,
+  mask = DEMO_MODE_MASK
+): string {
   const currencyPrefix = value.match(/^([^0-9+\-.,\s]+)/)?.[1] ?? ''
-  return `${currencyPrefix}${DEMO_MODE_MASK}`
+  return `${currencyPrefix}${mask}`
 }
 
 export function isDemoModeEnabled(

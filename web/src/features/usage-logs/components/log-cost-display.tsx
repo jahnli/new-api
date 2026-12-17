@@ -42,6 +42,7 @@ interface LogCostDisplayProps {
   quota: number
   other: LogOtherData | null
   showBillingSource?: boolean
+  amountMask?: string
 }
 
 function ToolSurchargeMarker() {
@@ -79,13 +80,13 @@ function ToolSurchargeMarker() {
   )
 }
 
-function QuotaAmount(props: { quota: number; masked?: boolean }) {
+function QuotaAmount(props: { quota: number; mask?: string }) {
   const formattedQuota = formatLogQuota(props.quota)
   const match = formattedQuota.match(/^([^0-9+\-.,\s]+)(.+)$/)
   const quotaDisplay = match
     ? { prefix: match[1], amount: match[2] }
     : { prefix: '', amount: formattedQuota }
-  const amount = props.masked ? DEMO_MODE_MASK : quotaDisplay.amount
+  const amount = props.mask ?? quotaDisplay.amount
 
   return (
     <>
@@ -100,6 +101,7 @@ function QuotaAmount(props: { quota: number; masked?: boolean }) {
 export function LogCostDisplay(props: LogCostDisplayProps) {
   const demoMode = useDemoMode()
   const { t } = useTranslation()
+  const amountMask = demoMode ? DEMO_MODE_MASK : props.amountMask
   const isSubscription = props.other?.billing_source === 'subscription'
   const showToolSurcharge = hasToolSurcharge(props.other)
   const quota = isSubscription
@@ -152,7 +154,7 @@ export function LogCostDisplay(props: LogCostDisplayProps) {
           </Tooltip>
         ) : null}
         <span className='min-w-0 [overflow-wrap:anywhere] whitespace-normal'>
-          <QuotaAmount quota={quota} masked={demoMode} />
+          <QuotaAmount quota={quota} mask={amountMask} />
         </span>
       </StatusBadge>
       {showToolSurcharge ? <ToolSurchargeMarker /> : null}

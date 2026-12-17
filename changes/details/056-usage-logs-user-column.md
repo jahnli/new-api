@@ -1,6 +1,6 @@
 # 使用日志、请求内容与审计
 
-**日期**: 2026-12-17
+**日期**: 2026-12-18
 
 ## 日志查询与身份
 
@@ -12,7 +12,7 @@
 - 普通日志中，管理员可在桌面筛选栏右上角的「展开 / 收起」按钮旁切换「全部 / 仅自己」。选中「仅自己」即可启用「重置」，无需设置其他条件。移动端在筛选抽屉中切换，「仅自己」计为一项筛选条件。
 - 点击「重置」后，管理员回到「全部」，普通用户仍只能查看本人的日志。其他筛选条件和分页一并恢复默认值。
 - 普通日志桌面端的「模型」列默认宽度为 200px，「IP 地址」列为 140px。「令牌」列默认宽度和最大宽度均为 95px，名称和分组信息超出时截断。「渠道」列仅超级管理员可见，默认宽度和最大宽度均为 90px。
-- 渠道、重试链和分组倍率等敏感详情仅超级管理员可见；订阅消费金额及来源持续展示，保留工具附加费标记。模型下方的请求处理标记直接显示「已处理 · 插件名称」，多个名称去重后合并显示，长名称可悬停查看完整内容。
+- 渠道、重试链和分组倍率等敏感详情仅超级管理员可见；计费来源与工具附加费标记持续展示。隐藏敏感信息时，费用列仅将金额数字替换为 `•••`，保留计费来源图标、徽标及货币符号；详情中的价格仅将数字替换为 `••••`，保留标签、分隔符、币种和单位，并禁止打开详情弹框，切换隐藏时自动关闭已打开的详情。恢复显示后展示实际值，演示模式仍使用 `*` 掩码。模型下方的请求处理标记直接显示「已处理 · 插件名称」，多个名称去重后合并显示，长名称可悬停查看完整内容。
 
 ## 模型映射与请求协议
 
@@ -28,9 +28,9 @@
 - 普通日志支持按请求发生时记录的 API 密钥名称筛选。输入关键词可忽略大小写匹配部分名称，即使密钥后来改名或删除，仍可按旧名查询。选中候选项后按所属用户 ID 和完整名称匹配，同一用户的同名密钥合并展示。筛选条件保存在 URL 中，列表、统计与 XLSX 导出共用。
 - 个人范围默认列出本人最近使用的最多 10 个密钥名称。管理员在「全部」范围输入关键词后可按用户名区分候选，搜索最多返回 20 项。「仅自己」按当前登录用户 ID 限定日志，保留管理员可见的明细。
 - 普通用户查看个人日志、管理员切换到「仅自己」时，统计栏均按当前筛选条件展示本人的 Token 总量、单价和缓存命中率。展开 Token 提示可查看分类明细。「全部」范围仅超级管理员可查看这三项指标及明细。
-- 单价为每百万 Token 的平均费用。Token 总量为零时显示 `-`，隐藏敏感信息时单价与使用量一同遮蔽。
+- 单价为每百万 Token 的平均费用。Token 总量为零时显示 `-`，隐藏敏感信息时单价与使用量一同以 `••••` 遮蔽。
 - 按密钥名称筛选时，统计和导出均根据匹配的消费日志还原输入、输出、缓存读取和缓存写入。其他查询沿用主库 `quota_data` 汇总。四类 Token 与主统计一次返回，RPM/TPM、金额与百分比复用语言相关格式化。
-- 汇总缓存命中率为缓存读取 ÷（非缓存输入 + 缓存读取 + 缓存写入），无输入显示占位符，保留一位小数。单条明细按 usage_semantic 区分 OpenAI 输入已含缓存与 Anthropic 输入不含缓存，旧日志回退 claude 标记；包含各时长写入缓存，输出不参与分母，无输入或数量不一致显示 `-`，保留两位小数。
+- 汇总缓存命中率为缓存读取 ÷（非缓存输入 + 缓存读取 + 缓存写入），无输入显示占位符，保留一位小数；隐藏敏感信息时显示 `••••`。单条明细按 usage_semantic 区分 OpenAI 输入已含缓存与 Anthropic 输入不含缓存，旧日志回退 claude 标记；包含各时长写入缓存，输出不参与分母，无输入或数量不一致显示 `-`，保留两位小数。
 - 单条 Token 点击打开分类，移出数值和浮层后延迟关闭；总量、输入/输出、缓存明细复用共享组件。
 - 仅超级管理员可从全部或个人范围导出 XLSX，使用界面当前筛选草稿，无需先查询；个人接口仍强制当前用户。支持取消、单用户去重、全局并发限制和十分钟超时，单次流式读取后落临时文件，明细与汇总同源并受 Excel 行数上限保护。
 - 导出按当前货币或额度单位换算，订阅优先取实际消费，金额以十进制额度累计、八位小数数值写入；输入按 usage 语义扣除已包含缓存，缓存分项不重复相加。说明保留订阅消费与钱包实扣差别、筛选边界和尾差，演示模式遮蔽费用和渠道，请求传递浏览器时区，文件名标明筛选范围。
@@ -78,7 +78,7 @@
 - `model/security_audit.go`、`controller/security_audit.go`、`setting/system_setting/audit_setting.go`：异常时段与配置兼容。
 - `service/request_notice.go`、`service/feishu_department.go`：公司路由、预览与通知；`common/smtp_audit.go`、`model/smtp_audit.go`、`service/system_task.go`：SMTP 审计。
 - `web/src/features/usage-logs/`、`web/src/features/security-audit/`、`web/src/features/system-settings/security/`：页面与配置。公共提示规则见 [#039](039-user-management-table.md)。
-- `web/src/features/usage-logs/components/columns/common-logs-columns.tsx` 设置桌面端模型、渠道、IP 地址和令牌列宽，`usage-logs-table.tsx` 控制渠道列的可见范围。
+- `web/src/features/usage-logs/components/columns/common-logs-columns.tsx` 设置桌面端模型、渠道、IP 地址和令牌列宽，`usage-logs-table.tsx` 控制渠道列的可见范围；`common-logs-columns.tsx`、`log-cost-display.tsx` 与 `common-logs-stats.tsx` 应用敏感信息掩码并控制详情弹框开关，`web/src/lib/demo-mode.ts` 的金额掩码支持传入占位符，演示模式继续使用 `*`。
 - `web/src/features/usage-logs/components/log-request-transport-badge.tsx` 统一识别传输协议，并按请求体大小设置数值标签的颜色，由 `columns/common-logs-columns.tsx`、`common-log-mobile-card.tsx`、`dialogs/details-dialog.tsx` 和 `dialogs/request-log-summary.tsx` 复用；`dialogs/request-content-dialog.tsx` 将请求 ID 传给右侧运行信息，用于识别 WebSocket 后缀。
 - `router/relay-router.go` 和 `controller/responses_websocket.go` 接入 `middleware/request_size.go`，通过 `constant/context_key.go` 中的上下文键传递大小，`model/log.go` 写入日志。
 - `web/src/i18n/locales/{en,zh,zh-TW,fr,ja,ru,vi}.json`：协议标签、「请求协议」行标题及「请求体大小」提示覆盖七种界面语言。

@@ -106,6 +106,9 @@ interface DetailSegment {
   danger?: boolean
 }
 
+const SENSITIVE_COST_MASK = '•••'
+const SENSITIVE_LOG_MASK = '••••'
+
 function formatRatioCompact(ratio: number | undefined): string {
   if (ratio == null || !Number.isFinite(ratio)) return '-'
   return ratio % 1 === 0
@@ -143,6 +146,7 @@ function buildDetailSegments(
   isAdmin = false,
   canViewGroupRatio = isAdmin,
   demoMode = false,
+  sensitiveVisible = true,
   language = 'en',
   usageSchema?: BillingUsageSchema
 ): DetailSegment[] {
@@ -153,6 +157,7 @@ function buildDetailSegments(
     isAdmin,
     canViewGroupRatio,
     demoMode,
+    sensitiveVisible,
     language,
     usageSchema
   )
@@ -174,6 +179,7 @@ function buildTypeDetailSegments(
   isAdmin: boolean,
   canViewGroupRatio = isAdmin,
   demoMode = false,
+  sensitiveVisible = true,
   language = 'en',
   usageSchema?: BillingUsageSchema
 ): DetailSegment[] {
@@ -189,13 +195,19 @@ function buildTypeDetailSegments(
 
   if (log.type !== 2) return []
 
+  const maskVisibleAmount = (formattedAmount: string) => {
+    if (demoMode) {
+      return maskFormattedCurrencyAmount(formattedAmount, DEMO_MODE_MASK)
+    }
+    return sensitiveVisible
+      ? formattedAmount
+      : maskFormattedCurrencyAmount(formattedAmount, SENSITIVE_LOG_MASK)
+  }
   const isViolation = isViolationFeeLog(other)
   if (isViolation) {
     const segments: DetailSegment[] = []
     const formattedFee = formatLogQuota(other?.fee_quota ?? log.quota)
-    const visibleFee = demoMode
-      ? maskFormattedCurrencyAmount(formattedFee)
-      : formattedFee
+    const visibleFee = maskVisibleAmount(formattedFee)
     segments.push({ text: t('Violation Fee'), danger: true })
     if (other?.violation_fee_code) {
       segments.push({
@@ -217,9 +229,7 @@ function buildTypeDetailSegments(
   const priceOpts = { digitsLarge: 4, digitsSmall: 6, abbreviate: false }
   const formatVisiblePrice = (price: number) => {
     const formattedPrice = formatBillingCurrencyFromUSD(price, priceOpts)
-    return demoMode
-      ? maskFormattedCurrencyAmount(formattedPrice)
-      : formattedPrice
+    return maskVisibleAmount(formattedPrice)
   }
   const formatPrice = (price: number) => `${formatVisiblePrice(price)}/M`
   const formatPriceCompact = (price: number) => formatVisiblePrice(price)
@@ -247,7 +257,7 @@ function buildTypeDetailSegments(
         const formatted = formatTaskUsageUnitPrice(price * groupPriceRatio, {
           tokenUnit: 'M',
         })
-        return demoMode ? maskFormattedCurrencyAmount(formatted) : formatted
+        return maskVisibleAmount(formatted)
       }
       const prices = Object.entries(tier.unitPrices).map(([field, price]) => {
         const definition = usageSchema?.[field]
@@ -766,7 +776,8 @@ export function useCommonLogsColumns(
       {
         accessorKey: 'quota',
         header: t('Cost'),
-        cell: ({ row }) => {
+        cell: function CostCell({ row }) {
+          const { sensitiveVisible } = useUsageLogsContext()
           const log = row.original
           if (!isDisplayableLogType(log.type)) return null
 
@@ -777,6 +788,7 @@ export function useCommonLogsColumns(
               quota={quota}
               other={other}
               showBillingSource={showBillingSource}
+              amountMask={sensitiveVisible ? undefined : SENSITIVE_COST_MASK}
             />
           )
         },
@@ -1135,6 +1147,7 @@ export function useCommonLogsColumns(
         cell: function DetailsCell({ row }) {
           const { t, i18n } = useTranslation()
           const [dialogOpen, setDialogOpen] = useState(false)
+          const { sensitiveVisible } = useUsageLogsContext()
           const log = row.original
           const other = parseLogOther(log.other)
 
@@ -1143,6 +1156,12 @@ export function useCommonLogsColumns(
               other?.is_task === true &&
               other.billing_mode === 'tiered_expr'
           )
+          useEffect(() => {
+            if (!sensitiveVisible) {
+              setDialogOpen(false)
+            }
+          }, [sensitiveVisible])
+
           const usageSchema = pluginUsageSchema(
             pricingData.models.find(
               (model) => model.model_name === log.model_name
@@ -1156,6 +1175,7 @@ export function useCommonLogsColumns(
             isAdmin,
             canViewGroupRatio,
             demoMode,
+            sensitiveVisible,
             i18n.language,
             usageSchema
           )
@@ -1218,8 +1238,11 @@ export function useCommonLogsColumns(
               <button
                 type='button'
                 className='group flex w-full max-w-[160px] min-w-0 items-center gap-1 text-left text-xs'
-                onClick={() => setDialogOpen(true)}
+                onClick={() => {
+                  if (sensitiveVisible) setDialogOpen(true)
+                }}
                 aria-label={t('Click to view full details')}
+                aria-disabled={!sensitiveVisible}
               >
                 {detailContent}
               </button>
@@ -1229,7 +1252,7 @@ export function useCommonLogsColumns(
                 canViewChannelDetails={canViewChannelDetails}
                 canViewGroupRatio={canViewGroupRatio}
                 isRoot={isRoot}
-                open={dialogOpen}
+                open={sensitiveVisible && dialogOpen}
                 onOpenChange={setDialogOpen}
               />
             </>

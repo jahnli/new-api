@@ -215,7 +215,7 @@ export function CommonLogsStats() {
           />
           <StatBadge
             label={t('Cache Hit Rate')}
-            value={cacheHitRate}
+            value={sensitiveVisible ? cacheHitRate : '••••'}
             accent='bg-indigo-500/70'
           />
         </>
