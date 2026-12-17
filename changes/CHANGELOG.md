@@ -85,3 +85,4 @@
 | 091 | 2026-12-05 | PostgreSQL 序列化字段的带引号默认值与数据库值等价时，仅跳过默认值比较，避免重复修改默认值并保留类型、长度和非空约束的迁移判断；实际修改使用原始模型。完整三库新建、升级及重复迁移验证尚未完成。 | `model/migration_dialector.go` |
 | 092 | 2026-12-10 | 顶部导航新增“AI 资产平台”外链，在新标签页打开；文字右侧显示小号外链箭头，支持七种语言。 | [详情](details/092-ai-asset-platform-link.md) |
 | 093 | 2026-12-11 | 公共页滚动后的顶部悬浮导航栏最大宽度扩大至 64rem，减少导航文字截断，窄屏仍随可用宽度收缩。 | `web/src/components/layout/components/public-header.tsx` |
+| 094 | 2026-12-17 | 渠道编辑弹框的模型选择取消 8 项展示上限，完整展示已选模型，并在“模型”标题旁显示实时数量徽标。 | `web/src/features/channels/components/drawers/channel-mutate-drawer.tsx` |
