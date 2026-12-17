@@ -745,6 +745,7 @@ export function CommonLogsFilterBar<TData>(
         emptyText='No data'
         showCustomValueHint={false}
         showSelectedOptionContent
+        popupClassName='[&_ul[role=listbox]]:max-h-[360px]'
         openOnFocus
       />
     </LogsFilterField>

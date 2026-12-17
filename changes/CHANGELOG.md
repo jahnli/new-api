@@ -86,3 +86,4 @@
 | 092 | 2026-12-10 | 顶部导航新增“AI 资产平台”外链，在新标签页打开；文字右侧显示小号外链箭头，支持七种语言。 | [详情](details/092-ai-asset-platform-link.md) |
 | 093 | 2026-12-11 | 公共页滚动后的顶部悬浮导航栏最大宽度扩大至 64rem，减少导航文字截断，窄屏仍随可用宽度收缩。 | `web/src/components/layout/components/public-header.tsx` |
 | 094 | 2026-12-17 | 渠道编辑弹框的模型选择取消 8 项展示上限，完整展示已选模型，并在“模型”标题旁显示实时数量徽标。 | `web/src/features/channels/components/drawers/channel-mutate-drawer.tsx` |
+| 095 | 2026-12-17 | 使用日志的渠道筛选弹层最大高度由 200px 增至 360px，展示更多渠道选项。 | `web/src/features/usage-logs/components/common-logs-filter-bar.tsx` |
