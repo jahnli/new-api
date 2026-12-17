@@ -32,8 +32,8 @@ import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { resolveModelProvider } from '@/lib/model-provider'
 import { cn } from '@/lib/utils'
-import { useSystemConfigStore } from '@/stores/system-config-store'
 
+import { useShowModelMappingDetails } from '../hooks/use-show-model-mapping-details'
 import { isResponseModelMismatch } from '../lib/response-model'
 import type { LogOtherData } from '../types'
 import { DetailRow } from './dialogs/log-detail-layout'
@@ -107,9 +107,7 @@ function ModelBadgeContent(props: ModelBadgeProps & { copyable: boolean }) {
 export function ModelBadge(props: ModelBadgeProps) {
   const { t } = useTranslation()
   const { copyToClipboard } = useCopyToClipboard()
-  const showDetails = useSystemConfigStore(
-    (state) => state.config.showModelMappingDetails !== false
-  )
+  const showDetails = useShowModelMappingDetails()
   const mismatch = showDetails && isResponseModelMismatch(props.responseModel)
   const responseModelLabel =
     mismatch && props.responseModel

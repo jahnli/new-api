@@ -176,6 +176,14 @@ export function parseLogOther(other: string): LogOtherData | null {
   }
 }
 
+// Responses uses per-message IDs; Realtime keeps the handshake ID.
+export function isWebSocketLog(
+  requestId: string,
+  requestPath?: string
+): boolean {
+  return /-ws-\d+$/.test(requestId) || requestPath === '/v1/realtime'
+}
+
 export function getReasoningEffortVariant(
   effort: string | undefined
 ): StatusBadgeProps['variant'] {

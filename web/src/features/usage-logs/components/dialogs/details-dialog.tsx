@@ -858,9 +858,8 @@ export function DetailsDialog(props: DetailsDialogProps) {
                   requestId={props.log.request_id}
                   modelName={props.log.model_name || ''}
                   createdAt={props.log.created_at}
-                  client={other?.user_agent}
-                  requestPath={other?.request_path}
                   relayFormat={conversionChain[0]}
+                  other={other}
                 />
               </div>
             )}

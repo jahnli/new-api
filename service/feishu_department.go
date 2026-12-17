@@ -259,11 +259,17 @@ const (
 	RequestNoticeModelSwitch         = "model_switch"
 	RequestNoticeClientModelMismatch = "client_model_mismatch"
 	RequestNoticeOpenAIResponses     = "openai_responses"
+	RequestNoticeBodyTooLarge        = "request_body_too_large"
 	RequestNoticeOffHours            = "off_hours"
 )
 
 func isRequestGuidanceNotice(notificationType string) bool {
-	return notificationType == RequestNoticeModelSwitch || notificationType == RequestNoticeClientModelMismatch || notificationType == RequestNoticeOpenAIResponses
+	switch notificationType {
+	case RequestNoticeModelSwitch, RequestNoticeClientModelMismatch, RequestNoticeOpenAIResponses, RequestNoticeBodyTooLarge:
+		return true
+	default:
+		return false
+	}
 }
 
 type RequestNoticeField struct {
@@ -280,6 +286,25 @@ type RequestNoticePreview struct {
 	Advice     []string             `json:"advice,omitempty"`
 	Fields     []RequestNoticeField `json:"fields"`
 	FieldIcons []string             `json:"field_icons,omitempty"`
+}
+
+// Match the decimal units and single fractional digit of the usage log badge.
+func formatRequestNoticeSize(size int64, lang string) string {
+	units := [...]string{"B", "KB", "MB", "GB", "TB"}
+	unit := 0
+	divisor := int64(1)
+	for unit < len(units)-1 && size >= divisor*1000 {
+		unit++
+		divisor *= 1000
+	}
+	value := math.Round(float64(size)*10/float64(divisor)) / 10
+	text := strconv.FormatFloat(value, 'f', -1, 64)
+	base, _, _ := strings.Cut(strings.ToLower(strings.ReplaceAll(lang, "_", "-")), "-")
+	switch base {
+	case "fr", "ru", "vi":
+		text = strings.Replace(text, ".", ",", 1)
+	}
+	return text + " " + units[unit]
 }
 
 func BuildRequestNoticePreview(requestTime string, requestID string, modelName string, notificationType string, client string, lang string, options RequestNoticeOptions) (*RequestNoticePreview, error) {
@@ -344,6 +369,15 @@ func BuildRequestNoticePreview(requestTime string, requestID string, modelName s
 		}
 		template = "orange"
 		imageURL = "/notice/protocol-switch.png"
+	case RequestNoticeBodyTooLarge:
+		if options.RequestSize <= 0 {
+			return nil, common.NewMessage("Invalid parameters")
+		}
+		title = i18n.TranslateRequestNotice(lang, "request_notice.body_too_large_title")
+		content = i18n.TranslateRequestNotice(lang, "request_notice.body_too_large_content", map[string]any{"Size": formatRequestNoticeSize(options.RequestSize, lang)})
+		advice = append(advice, i18n.TranslateRequestNotice(lang, "request_notice.body_too_large_advice"))
+		template = "orange"
+		imageURL = "/notice/client-model-match.png"
 	default:
 		return nil, fmt.Errorf("invalid notification type")
 	}

@@ -23,6 +23,7 @@ type requestMessagesBatchRequest struct {
 type notifyRequestMessageViolationRequest struct {
 	NotificationType string `json:"notification_type"`
 	TargetVendorId   int    `json:"target_vendor_id"`
+	RequestSize      int64  `json:"request_size"`
 	Language         string `json:"language"`
 	Client           string `json:"client"`
 	RequestPath      string `json:"request_path"`
@@ -134,7 +135,7 @@ func requestMessageNotice(c *gin.Context, previewOnly bool) {
 	}
 	switch request.NotificationType {
 	case "", service.RequestNoticeNonWorkContent, service.RequestNoticeSecurityRisk, service.RequestNoticeFrequentRequests,
-		service.RequestNoticeClientModelMismatch, service.RequestNoticeOpenAIResponses:
+		service.RequestNoticeClientModelMismatch, service.RequestNoticeOpenAIResponses, service.RequestNoticeBodyTooLarge:
 	case service.RequestNoticeModelSwitch:
 		if request.TargetVendorId <= 0 {
 			common.ApiErrorT(c, "Select a target model series")
@@ -145,7 +146,11 @@ func requestMessageNotice(c *gin.Context, previewOnly bool) {
 		return
 	}
 
-	options := service.RequestNoticeOptions{RequestPath: request.RequestPath, RelayFormat: request.RelayFormat}
+	options := service.RequestNoticeOptions{
+		RequestPath: request.RequestPath,
+		RelayFormat: request.RelayFormat,
+		RequestSize: request.RequestSize,
+	}
 	if request.NotificationType == service.RequestNoticeModelSwitch {
 		vendor, err := model.GetVendorByID(request.TargetVendorId)
 		if err != nil {

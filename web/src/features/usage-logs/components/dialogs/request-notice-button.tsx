@@ -3,7 +3,9 @@ import {
   ArrowLeftRight,
   Bell,
   Check,
+  FileWarning,
   Gauge,
+  type LucideIcon,
   MessageSquareWarning,
   MonitorCheck,
   Route,
@@ -34,7 +36,9 @@ import {
   notifyRequestMessageViolation,
   previewRequestMessageNotice,
 } from '../../api'
+import { isWebSocketLog } from '../../lib/format'
 import type {
+  LogOtherData,
   NotifyViolationRequest,
   RequestNotificationType,
 } from '../../types'
@@ -47,9 +51,8 @@ interface RequestNoticeButtonProps {
   userId: number
   modelName: string
   createdAt: number
-  client?: string
-  requestPath?: string
   relayFormat?: string
+  other: LogOtherData | null
 }
 
 export function RequestNoticeButton(props: RequestNoticeButtonProps) {
@@ -63,6 +66,12 @@ export function RequestNoticeButton(props: RequestNoticeButtonProps) {
   const canNotify = props.userId > 0
   const isModelSwitch = notificationType === 'model_switch'
   const isProtocolSwitch = notificationType === 'openai_responses'
+  const requestSize = props.other?.request_size
+  const hasRequestSize =
+    requestSize != null &&
+    Number.isSafeInteger(requestSize) &&
+    requestSize > 0 &&
+    !isWebSocketLog(props.requestId, props.other?.request_path)
   const vendorsQuery = useQuery({
     queryKey: ['request-notice-vendors'],
     queryFn: async () => {
@@ -95,14 +104,17 @@ export function RequestNoticeButton(props: RequestNoticeButtonProps) {
     (option) => option.value === targetVendorId
   )
   const canPreview =
-    !isModelSwitch || (vendorsQuery.isSuccess && hasTargetVendor)
+    (!isModelSwitch || (vendorsQuery.isSuccess && hasTargetVendor)) &&
+    (notificationType !== 'request_body_too_large' || hasRequestSize)
   const notificationPayload: NotifyViolationRequest = {
     notification_type: notificationType,
+    request_size:
+      notificationType === 'request_body_too_large' ? requestSize : undefined,
     target_vendor_id: isModelSwitch ? Number(targetVendorId) : undefined,
-    request_path: isProtocolSwitch ? props.requestPath : undefined,
+    request_path: isProtocolSwitch ? props.other?.request_path : undefined,
     relay_format: isProtocolSwitch ? props.relayFormat : undefined,
     language: i18n.resolvedLanguage || i18n.language,
-    client: props.client,
+    client: props.other?.user_agent,
     request_id: props.requestId,
     user_id: props.userId,
     model_name: props.modelName,
@@ -132,6 +144,50 @@ export function RequestNoticeButton(props: RequestNoticeButtonProps) {
   })
 
   if (!canNotify) return null
+
+  const options: {
+    value: RequestNotificationType
+    label: string
+    icon: LucideIcon
+  }[] = [
+    {
+      value: 'non_work_content',
+      label: t('Non-work content'),
+      icon: MessageSquareWarning,
+    },
+    {
+      value: 'security_risk',
+      label: t('Security risk'),
+      icon: ShieldAlert,
+    },
+    {
+      value: 'frequent_requests',
+      label: t('Frequent requests'),
+      icon: Gauge,
+    },
+    {
+      value: 'model_switch',
+      label: t('Switch model'),
+      icon: ArrowLeftRight,
+    },
+    {
+      value: 'client_model_mismatch',
+      label: t('Client and model matching'),
+      icon: MonitorCheck,
+    },
+    {
+      value: 'openai_responses',
+      label: t('Switch protocol'),
+      icon: Route,
+    },
+  ]
+  if (hasRequestSize) {
+    options.push({
+      value: 'request_body_too_large',
+      label: t('Oversized request body notice'),
+      icon: FileWarning,
+    })
+  }
 
   return (
     <>
@@ -185,50 +241,11 @@ export function RequestNoticeButton(props: RequestNoticeButtonProps) {
             value={notificationType}
             disabled={notifyMutation.isPending}
             onValueChange={(value) => {
-              if (
-                value === 'non_work_content' ||
-                value === 'security_risk' ||
-                value === 'frequent_requests' ||
-                value === 'model_switch' ||
-                value === 'client_model_mismatch' ||
-                value === 'openai_responses'
-              ) {
-                setNotificationType(value)
-              }
+              const selected = options.find((option) => option.value === value)
+              if (selected) setNotificationType(selected.value)
             }}
           >
-            {[
-              {
-                value: 'non_work_content',
-                label: t('Non-work content'),
-                icon: MessageSquareWarning,
-              },
-              {
-                value: 'security_risk',
-                label: t('Security risk'),
-                icon: ShieldAlert,
-              },
-              {
-                value: 'frequent_requests',
-                label: t('Frequent requests'),
-                icon: Gauge,
-              },
-              {
-                value: 'model_switch',
-                label: t('Switch model'),
-                icon: ArrowLeftRight,
-              },
-              {
-                value: 'client_model_mismatch',
-                label: t('Client and model matching'),
-                icon: MonitorCheck,
-              },
-              {
-                value: 'openai_responses',
-                label: t('Switch protocol'),
-                icon: Route,
-              },
-            ].map((option) => (
+            {options.map((option) => (
               <div key={option.value} className='min-w-0'>
                 <Label
                   htmlFor={`${notificationTypeId}-${option.value}`}

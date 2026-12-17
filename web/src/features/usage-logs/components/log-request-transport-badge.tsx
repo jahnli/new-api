@@ -6,6 +6,8 @@ import { toIntlLocale } from '@/i18n/languages'
 import { formatBytes } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
+import { isWebSocketLog } from '../lib/format'
+
 interface LogRequestTransportBadgeProps {
   requestId: string
   requestPath?: string
@@ -14,10 +16,7 @@ interface LogRequestTransportBadgeProps {
 
 export function LogRequestTransportBadge(props: LogRequestTransportBadgeProps) {
   const { t, i18n } = useTranslation()
-  // Responses messages get a WebSocket-specific request ID. Realtime uses
-  // the original handshake request ID, so identify it by its WebSocket route.
-  const isWebSocket =
-    /-ws-\d+$/.test(props.requestId) || props.requestPath === '/v1/realtime'
+  const isWebSocket = isWebSocketLog(props.requestId, props.requestPath)
 
   if (!isWebSocket && !props.requestPath && props.requestSize == null) {
     return null
