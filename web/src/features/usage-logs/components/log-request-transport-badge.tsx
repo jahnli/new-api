@@ -67,7 +67,7 @@ export function LogRequestTransportBadge(props: LogRequestTransportBadgeProps) {
   ) {
     const label = `${t('Send notification')} · ${t('Request body too large')}`
     return (
-      <span className='inline-flex items-center gap-1'>
+      <span className='inline-flex items-center justify-between gap-1'>
         {transport}
         <LogRequestNoticeButton
           log={notice.log}
@@ -100,7 +100,7 @@ export function LogRequestTransportBadge(props: LogRequestTransportBadgeProps) {
   }
 
   return (
-    <span className='inline-flex items-center gap-1'>
+    <span className='inline-flex items-center justify-between gap-1'>
       {transport}
       <TextTooltip content={t('Request Body Size')}>
         <Badge
