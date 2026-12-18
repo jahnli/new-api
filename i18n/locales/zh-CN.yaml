@@ -139,7 +139,7 @@ request_notice.protocol_mismatch_reason: "协议与模型不匹配会导致请�
 request_notice.protocol_gpt_advice: "除 Claude 外，GPT 等对话模型请使用 OpenAI Responses 协议（/v1/responses）。"
 request_notice.protocol_claude_advice: "Claude 模型需使用 Anthropic Messages 协议（/v1/messages）。"
 request_notice.body_too_large_title: "请求体过大通知"
-request_notice.body_too_large_content: "当前会话的请求体大小为 {{.Size}}，体积较大，可能导致响应变慢、请求超时或失败。建议："
+request_notice.body_too_large_content: "当前会话的请求体大小为 {{.Size}}，体积偏大，可能导致响应变慢、请求超时或失败。建议："
 request_notice.body_too_large_compress_attachments: "1. 检查并压缩上传的文件，移除不必要的附件；"
 request_notice.body_too_large_reduce_turns: "2. 减少会话轮数，或清理无关的历史消息；"
 request_notice.body_too_large_start_new_chat: "3. 如果新任务与当前对话无关，开启新会话，以保持上下文精简、提升响应速度。"
