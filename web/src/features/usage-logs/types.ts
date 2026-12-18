@@ -689,6 +689,7 @@ export interface RequestNoticePreview {
   image_url?: string
   advice?: string[]
   recommended_client?: string
+  client_link?: { label: string; url: string }
   field_icons?: string[]
   fields: { label: string; value: string }[]
 }

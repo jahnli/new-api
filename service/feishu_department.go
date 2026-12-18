@@ -278,16 +278,22 @@ type RequestNoticeField struct {
 	Value string `json:"value"`
 }
 
+type RequestNoticeClientLink struct {
+	Label string `json:"label"`
+	URL   string `json:"url"`
+}
+
 type RequestNoticePreview struct {
-	Title             string               `json:"title"`
-	Content           string               `json:"content"`
-	Subtitle          string               `json:"subtitle,omitempty"`
-	Template          string               `json:"template"`
-	ImageURL          string               `json:"image_url,omitempty"`
-	Advice            []string             `json:"advice,omitempty"`
-	RecommendedClient string               `json:"recommended_client,omitempty"`
-	Fields            []RequestNoticeField `json:"fields"`
-	FieldIcons        []string             `json:"field_icons,omitempty"`
+	Title             string                   `json:"title"`
+	Content           string                   `json:"content"`
+	Subtitle          string                   `json:"subtitle,omitempty"`
+	Template          string                   `json:"template"`
+	ImageURL          string                   `json:"image_url,omitempty"`
+	Advice            []string                 `json:"advice,omitempty"`
+	RecommendedClient string                   `json:"recommended_client,omitempty"`
+	ClientLink        *RequestNoticeClientLink `json:"client_link,omitempty"`
+	Fields            []RequestNoticeField     `json:"fields"`
+	FieldIcons        []string                 `json:"field_icons,omitempty"`
 }
 
 // Match the decimal units and single fractional digit of the usage log badge.
@@ -320,6 +326,7 @@ func BuildRequestNoticePreview(requestTime string, requestID string, modelName s
 	imageURL := ""
 	subtitle := ""
 	recommendedClient := ""
+	var clientLink *RequestNoticeClientLink
 	var advice []string
 	switch notificationType {
 	case "":
@@ -370,8 +377,12 @@ func BuildRequestNoticePreview(requestTime string, requestID string, modelName s
 			"Client": currentClient, "Protocol": protocol,
 		})
 		recommendedClient = targetClient
+		clientLabel := i18n.TranslateRequestNotice(lang, "request_notice.recommended_client", map[string]any{"Client": targetClient})
+		if targetClient == "Codex" {
+			clientLink = &RequestNoticeClientLink{Label: clientLabel, URL: "https://openai.com/zh-Hans-CN/codex/"}
+		}
 		advice = append(advice, i18n.TranslateRequestNotice(lang, "request_notice.client_protocol_mismatch_advice", map[string]any{
-			"Client": targetClient, "Path": targetPath, "Protocol": RequestNoticeOptions{RequestPath: targetPath}.currentProtocol(),
+			"Client": clientLabel, "Path": targetPath, "Protocol": RequestNoticeOptions{RequestPath: targetPath}.currentProtocol(),
 		}))
 		template = "orange"
 		imageURL = "/notice/client-model-match.png"
@@ -420,7 +431,7 @@ func BuildRequestNoticePreview(requestTime string, requestID string, modelName s
 	)
 	return &RequestNoticePreview{
 		Title: title, Content: content, Subtitle: subtitle, Template: template, ImageURL: imageURL,
-		Advice: advice, RecommendedClient: recommendedClient, Fields: fields,
+		Advice: advice, RecommendedClient: recommendedClient, ClientLink: clientLink, Fields: fields,
 	}, nil
 }
 
@@ -579,7 +590,7 @@ func buildNoticePreviewCard(preview *RequestNoticePreview, notificationType stri
 		for i, text := range preview.Advice {
 			if preview.RecommendedClient != "" {
 				textColumn["elements"] = append(textColumn["elements"].([]map[string]any), map[string]any{
-					"tag": "markdown", "content": preview.formatAdvice(escapeFeishuMarkdown(text)),
+					"tag": "markdown", "content": preview.formatAdvice(text, escapeFeishuMarkdown),
 				})
 				continue
 			}

@@ -3,9 +3,35 @@ import { useTranslation } from 'react-i18next'
 
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { NOTIFICATION_TITLE_THEME_CLASSES } from '@/features/notification/lib/title-theme'
+import { isHttpUrl } from '@/lib/content-format'
 import { cn } from '@/lib/utils'
 
 import type { RequestNoticePreview } from '../../types'
+
+function RecommendedClientAdvice(props: {
+  text: string
+  link?: RequestNoticePreview['client_link']
+}) {
+  const link = props.link
+  if (!link?.label || !isHttpUrl(link.url)) return props.text
+  const start = props.text.indexOf(link.label)
+  if (start < 0) return props.text
+
+  return (
+    <>
+      {props.text.slice(0, start)}
+      <a
+        href={link.url}
+        target='_blank'
+        rel='noopener noreferrer'
+        className='font-normal text-blue-700 no-underline'
+      >
+        {link.label}
+      </a>
+      {props.text.slice(start + link.label.length)}
+    </>
+  )
+}
 
 export function RequestNoticePreviewCard(props: {
   preview: RequestNoticePreview
@@ -84,7 +110,12 @@ export function RequestNoticePreviewCard(props: {
                             className='flex items-start gap-2 text-sm'
                           >
                             <span aria-hidden='true'>💡</span>
-                            <span>{text}</span>
+                            <span>
+                              <RecommendedClientAdvice
+                                text={text}
+                                link={props.preview.client_link}
+                              />
+                            </span>
                           </li>
                         )
                       }

@@ -84,11 +84,16 @@ func combinedMismatchTarget(client, modelName, protocol string) (currentClient, 
 	return "", "", ""
 }
 
-func (preview *RequestNoticePreview) formatAdvice(escapedText string) string {
+func (preview *RequestNoticePreview) formatAdvice(text string, escape func(string) string) string {
 	if preview.RecommendedClient == "" {
-		return escapedText
+		return escape(text)
 	}
-	return "💡 " + escapedText
+	if link := preview.ClientLink; link != nil {
+		if before, after, found := strings.Cut(text, link.Label); found {
+			return "💡 " + escape(before) + "[" + escape(link.Label) + "](" + link.URL + ")" + escape(after)
+		}
+	}
+	return "💡 " + escape(text)
 }
 
 // PrepareUserRequestNotice resolves the recipient's company for both preview and
@@ -155,7 +160,7 @@ func PrepareUserRequestNotice(user *model.User, preview *RequestNoticePreview) (
 		content.WriteString("\n\n" + escape.Replace(preview.Subtitle))
 	}
 	for _, advice := range preview.Advice {
-		content.WriteString("\n\n" + preview.formatAdvice(escape.Replace(advice)))
+		content.WriteString("\n\n" + preview.formatAdvice(advice, escape.Replace))
 	}
 	for _, field := range preview.Fields {
 		fmt.Fprintf(&content, "\n\n**%s**\n\n%s", escape.Replace(field.Label), escape.Replace(field.Value))
