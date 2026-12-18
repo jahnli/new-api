@@ -77,7 +77,8 @@ export function CommonLogMobileCard<TData>(props: {
   const sensitiveVisible = context.sensitiveVisible && !demoMode
   const { isAdminView } = useLogsViewScope()
   const role = useAuthStore((state) => state.auth.user?.role)
-  const canViewGroupRatio = isAdminView && (role ?? 0) >= ROLE.SUPER_ADMIN
+  const isSuperAdmin = (role ?? 0) >= ROLE.SUPER_ADMIN
+  const canViewGroupRatio = isAdminView && isSuperAdmin
   const [selectedField, setSelectedField] = useState<FieldName | null>(null)
   const log = props.log
   const other = parseLogOther(log.other)
@@ -204,6 +205,11 @@ export function CommonLogMobileCard<TData>(props: {
                   requestSize={
                     props.cells.has('user_agent')
                       ? other?.request_size
+                      : undefined
+                  }
+                  notice={
+                    isSuperAdmin && sensitiveVisible && other
+                      ? { log, other }
                       : undefined
                   }
                 />

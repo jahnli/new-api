@@ -16,7 +16,10 @@ export function RequestNoticePreviewCard(props: {
   const isModelSwitch = props.preview.image_url === '/notice/model-switch.png'
   const isProtocolSwitch =
     props.preview.image_url === '/notice/protocol-switch.png'
-  const isGuidance = isClientModelMatch || isModelSwitch || isProtocolSwitch
+  const isBodyTooLarge =
+    props.preview.image_url === '/notice/request-body-too-large.png'
+  const isGuidance =
+    isClientModelMatch || isModelSwitch || isProtocolSwitch || isBodyTooLarge
 
   if (
     props.preview.image_url === '/notice/non-work.png' ||

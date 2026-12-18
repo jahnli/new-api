@@ -11,7 +11,7 @@ import {
   Route,
   ShieldAlert,
 } from 'lucide-react'
-import { useId, useState } from 'react'
+import { type ReactNode, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -36,6 +36,7 @@ import {
   notifyRequestMessageViolation,
   previewRequestMessageNotice,
 } from '../../api'
+import type { UsageLog } from '../../data/schema'
 import { isWebSocketLog } from '../../lib/format'
 import type {
   LogOtherData,
@@ -45,21 +46,55 @@ import type {
 import { LogUserIdentity } from '../log-user-identity'
 import { RequestNoticeDialog } from './request-notice-dialog'
 
-interface RequestNoticeButtonProps {
-  user: UserColumnRow
+interface RequestNoticeTriggerProps {
+  other: LogOtherData | null
+  defaultType?: RequestNotificationType
+  renderTrigger?: (open: () => void, disabled: boolean) => ReactNode
+}
+
+interface RequestNoticeButtonProps extends RequestNoticeTriggerProps {
+  user: Pick<UserColumnRow, 'id' | 'username' | 'display_name' | 'avatar_url'>
   requestId: string
   userId: number
   modelName: string
   createdAt: number
   relayFormat?: string
-  other: LogOtherData | null
+}
+
+export function LogRequestNoticeButton(
+  props: RequestNoticeTriggerProps & { log: UsageLog }
+) {
+  const log = props.log
+  const conversion = props.other?.request_conversion
+  return (
+    <RequestNoticeButton
+      key={`${log.user_id}-${log.request_id}`}
+      user={{
+        id: log.user_id,
+        username: log.username,
+        display_name: log.display_name || log.username,
+        avatar_url: log.avatar_url,
+      }}
+      userId={log.user_id}
+      requestId={log.request_id}
+      modelName={log.model_name}
+      createdAt={log.created_at}
+      relayFormat={
+        Array.isArray(conversion) ? conversion.find(Boolean) : undefined
+      }
+      other={props.other}
+      defaultType={props.defaultType}
+      renderTrigger={props.renderTrigger}
+    />
+  )
 }
 
 export function RequestNoticeButton(props: RequestNoticeButtonProps) {
   const { t, i18n } = useTranslation()
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const defaultType = props.defaultType ?? 'non_work_content'
   const [notificationType, setNotificationType] =
-    useState<RequestNotificationType>('non_work_content')
+    useState<RequestNotificationType>(defaultType)
   const notificationTypeId = useId()
   const targetVendorInputId = useId()
   const [targetVendorId, setTargetVendorId] = useState('')
@@ -184,27 +219,33 @@ export function RequestNoticeButton(props: RequestNoticeButtonProps) {
   if (hasRequestSize) {
     options.push({
       value: 'request_body_too_large',
-      label: t('Oversized request body notice'),
+      label: t('Request body too large'),
       icon: FileWarning,
     })
   }
 
+  const openNotice = () => {
+    setNotificationType(defaultType)
+    setTargetVendorId('')
+    setConfirmOpen(true)
+  }
+
   return (
     <>
-      <Button
-        variant='destructive'
-        size='sm'
-        className='h-8 shrink-0 gap-1.5'
-        onClick={() => {
-          setNotificationType('non_work_content')
-          setTargetVendorId('')
-          setConfirmOpen(true)
-        }}
-        disabled={notifyMutation.isPending}
-      >
-        <Bell className='size-3.5' />
-        {t('Notification')}
-      </Button>
+      {props.renderTrigger ? (
+        props.renderTrigger(openNotice, notifyMutation.isPending)
+      ) : (
+        <Button
+          variant='destructive'
+          size='sm'
+          className='h-8 shrink-0 gap-1.5'
+          onClick={openNotice}
+          disabled={notifyMutation.isPending}
+        >
+          <Bell className='size-3.5' />
+          {t('Notification')}
+        </Button>
+      )}
       <RequestNoticeDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}

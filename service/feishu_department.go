@@ -375,9 +375,15 @@ func BuildRequestNoticePreview(requestTime string, requestID string, modelName s
 		}
 		title = i18n.TranslateRequestNotice(lang, "request_notice.body_too_large_title")
 		content = i18n.TranslateRequestNotice(lang, "request_notice.body_too_large_content", map[string]any{"Size": formatRequestNoticeSize(options.RequestSize, lang)})
-		advice = append(advice, i18n.TranslateRequestNotice(lang, "request_notice.body_too_large_advice"))
+		for _, key := range []string{
+			"request_notice.body_too_large_compress_attachments",
+			"request_notice.body_too_large_reduce_turns",
+			"request_notice.body_too_large_start_new_chat",
+		} {
+			advice = append(advice, i18n.TranslateRequestNotice(lang, key))
+		}
 		template = "orange"
-		imageURL = "/notice/client-model-match.png"
+		imageURL = "/notice/request-body-too-large.png"
 	default:
 		return nil, fmt.Errorf("invalid notification type")
 	}

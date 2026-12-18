@@ -1048,6 +1048,7 @@ export function useCommonLogsColumns(
       accessorFn: (row) => parseLogOther(row.other)?.user_agent ?? '',
       header: t('Client'),
       cell: function ClientCell({ row }) {
+        const { sensitiveVisible } = useUsageLogsContext()
         const log = row.original
         if (!isDisplayableLogType(log.type)) return null
 
@@ -1073,6 +1074,11 @@ export function useCommonLogsColumns(
                 requestId={log.request_id}
                 requestPath={other?.request_path}
                 requestSize={other?.request_size}
+                notice={
+                  isSuperAdmin && !demoMode && sensitiveVisible && other
+                    ? { log, other }
+                    : undefined
+                }
               />
             )}
           </div>

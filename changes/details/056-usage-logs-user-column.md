@@ -18,7 +18,7 @@
 
 - 超级管理员可在安全审计设置的「使用日志」中切换「显示模型映射详情」（`audit_setting.show_model_mapping_details`）。保存后刷新站点状态。默认开启，旧版状态接口未返回该字段时也按开启处理。桌面端悬停模型、移动端点按模型可查看可用的请求模型、上游请求模型和响应模型。关闭后对其他用户保留模型名称，隐藏映射详情和响应模型不一致提示，设置说明同步提示超级管理员仍可查看；超级管理员自身始终可见。开关仅影响列表展示，日志记录和接口返回的模型数据不变。
 - 消费与错误日志在桌面端「客户端」列、移动端时间区域的状态旁显示协议。请求 ID 以 `-ws-数字` 结尾或路径为 `/v1/realtime` 时只显示 `WS`，悬停或键盘聚焦可查看 WebSocket 全称。其他请求有路径或已知请求体大小时显示 `HTTP`，两者均缺失时隐藏标记。
-- 请求体大小已知时，列表在 `HTTP` 旁按界面语言格式化显示大小，保留零值，悬停或用键盘聚焦数值时提示「请求体大小」。移动端仅在启用「客户端」列时显示大小。
+- 请求体大小已知时，列表在 `HTTP` 旁按界面语言格式化显示大小，保留零值。移动端仅在启用「客户端」列时显示大小。悬停或键盘聚焦时，可点击的标签提示「发送通知 · 请求体过大」，其余标签提示「请求体大小」。悬停时不显示下划线。
 - 桌面端和移动端均按原始字节数为大小标签着色（1 MB = 1,000,000 字节）。小于 3 MB 保持默认色，达到 3 MB 且不足 10 MB 使用警告色，达到 10 MB 使用错误色。显示值的四舍五入不影响配色，协议标记颜色不变。
 - 日志详情的「请求协议」行位于响应时间下方，请求内容弹框中位于「请求信息」的 IP 地址下方。两处仍按路径和请求 ID 判断协议，不展示大小。
 - 中继在解压和改写前记录非 GET 请求体的字节数，不含请求头。记录结果写入消费与错误日志的公开字段 `other.request_size`，无需开启请求内容留存。对压缩请求，大小以收到的压缩包体为准。优先使用已知的 `Content-Length`，长度未知时累计读取字节数，读到 EOF 才记录。未知长度的上传中断或未读完时不写入大小。Responses WebSocket 每轮按原始客户端消息单独记录。
@@ -52,8 +52,9 @@
 ## 通知及发送前预览
 
 - 超级管理员可从含用户和请求 ID 的消费/错误日志详情或请求内容发送通知，“仅自己”详情同样可用，演示模式隐藏。支持非工作内容、安全风险、频繁请求、模型切换、客户端与模型匹配、协议切换、请求体过大七类。仅模型切换需要选择已启用且关联模型的供应商系列，由后端校验并填充名称。
-- 仅当日志不是 WebSocket 且 `other.request_size` 为正安全整数时，界面才提供「请求体过大通知」（`request_body_too_large`）。3 MB 和 10 MB 只影响标签颜色，不限制手动发送，也不会自动触发通知。预览和发送时，服务端均拒绝缺失或非正的 `request_size`。
-- 「请求体过大通知」使用橙色模板，按十进制单位显示本次请求体大小，最多保留一位小数。正文提示上传变慢或超时的风险，建议压缩大图、避免重复上传附件，并为无关任务开启新会话。
+- HTTP 日志的 `other.request_size` 为正安全整数时，超级管理员可从日志详情或请求内容手动选择「请求体过大」（`request_body_too_large`），小于 3 MB 也可选择。预览和发送时，服务端均拒绝缺失或非正的 `request_size`。
+- 桌面端和移动端的「全部」「仅自己」均支持快捷通知。日志含有效用户 ID 和请求 ID、敏感信息可见且未开启演示模式时，超级管理员点击警告色或红色的大小标签即可打开确认框。每次打开都会预选「请求体过大」，带入该条日志的收件人和请求信息，点击「发送」后才会投递。常规通知按钮仍默认选中「非工作内容」。
+- 「请求体过大通知」使用橙色模板，预览和飞书卡片共用独立配图 `web/public/notice/request-body-too-large.png`。正文按十进制单位显示本次请求体大小，最多保留一位小数，提示响应变慢、超时或失败的风险。三条建议分别说明如何压缩文件并移除多余附件、减少会话轮数或清理无关历史消息，以及为无关任务开启新会话。
 - 选择「协议切换」（`openai_responses`）时，通知优先根据请求路径识别客户端使用的协议，路径无法识别时再读取 `relay_format`。两者均无法识别时显示未知提示。通知分别建议 GPT 使用 OpenAI Responses（`/v1/responses`）、Claude 使用 Anthropic Messages（`/v1/messages`）。无需指定目标模型系列，也不会自动修改客户端配置。预览正文和建议中的长路径可自动换行。
 - 异常时段通知校验用户、实际起止时间及正请求次数，并与请求通知共用收件人、响应式预览弹框、语言及错误重试；预览不发送消息，加载失败或刷新中不可发送，发送中防重复提交。
 - 两类通知共用预览布局。宽屏左侧集中展示收件人和可用选项，右侧留出更多空间预览通知，窄屏上下排列。请求通知类型以紧凑的图标列表呈现，勾选标记显示当前类型，选择模型切换时在该选项下方显示目标模型系列。
@@ -84,6 +85,6 @@
 - `web/src/features/usage-logs/components/log-request-transport-badge.tsx` 统一识别传输协议，并按请求体大小设置数值标签的颜色，由 `columns/common-logs-columns.tsx`、`common-log-mobile-card.tsx`、`dialogs/details-dialog.tsx` 和 `dialogs/request-log-summary.tsx` 复用；`dialogs/request-content-dialog.tsx` 将请求 ID 传给右侧运行信息，用于识别 WebSocket 后缀。
 - `router/relay-router.go` 和 `controller/responses_websocket.go` 接入 `middleware/request_size.go`，通过 `constant/context_key.go` 中的上下文键传递大小，`model/log.go` 写入日志。
 - `web/src/features/usage-logs/lib/format.ts` 中的 `isWebSocketLog` 供协议标记和通知选项共用。`types.ts` 定义通知类型和请求体大小字段。
-- `web/src/i18n/locales/{en,zh,zh-TW,fr,ja,ru,vi}.json`：协议标签、「请求协议」行标题、「请求体大小」提示及「请求体过大通知」选项覆盖七种界面语言。`i18n/locales/*.yaml` 提供七种语言的通知标题、正文和建议。
+- `web/src/i18n/locales/{en,zh,zh-TW,fr,ja,ru,vi}.json` 提供七种界面语言的协议标签、请求体大小提示及「请求体过大」选项。`i18n/locales/*.yaml` 提供七种语言的通知标题、正文和建议，卡片标题使用「客户端与模型匹配通知」和「请求体过大通知」。
 - `web/src/features/usage-logs/components/common-logs-filter-bar.tsx`、`web/src/features/usage-logs/components/logs-filter-toolbar.tsx`：普通日志范围切换与筛选栏布局。
-- `web/src/features/usage-logs/components/dialogs/` 下的 `request-notice-button.tsx` 提供通知类型和目标模型系列选择，`request-notice-dialog.tsx` 与 `request-notice-preview.tsx` 负责预览布局和通知正文。
+- `web/src/features/usage-logs/components/dialogs/` 下的 `request-notice-button.tsx` 通过 `LogRequestNoticeButton` 让大小标签和日志详情共用通知弹框，按入口预选通知类型，并支持选择目标模型系列。`request-notice-dialog.tsx` 与 `request-notice-preview.tsx` 负责预览布局和通知正文。

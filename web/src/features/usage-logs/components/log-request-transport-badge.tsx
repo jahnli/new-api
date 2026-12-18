@@ -1,17 +1,22 @@
 import { useTranslation } from 'react-i18next'
 
 import { TextTooltip } from '@/components/text-tooltip'
-import { Badge } from '@/components/ui/badge'
+import { Badge, badgeVariants } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatBytes } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
+import type { UsageLog } from '../data/schema'
 import { isWebSocketLog } from '../lib/format'
+import type { LogOtherData } from '../types'
+import { LogRequestNoticeButton } from './dialogs/request-notice-button'
 
 interface LogRequestTransportBadgeProps {
   requestId: string
   requestPath?: string
   requestSize?: number
+  notice?: { log: UsageLog; other: LogOtherData }
 }
 
 export function LogRequestTransportBadge(props: LogRequestTransportBadgeProps) {
@@ -51,6 +56,49 @@ export function LogRequestTransportBadge(props: LogRequestTransportBadgeProps) {
   }
 
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const size = formatBytes(props.requestSize, locale)
+  const notice = props.notice
+  if (
+    sizeVariant !== 'outline' &&
+    notice &&
+    notice.log.user_id > 0 &&
+    notice.log.request_id?.trim() &&
+    Number.isSafeInteger(props.requestSize)
+  ) {
+    const label = `${t('Send notification')} · ${t('Request body too large')}`
+    return (
+      <span className='inline-flex items-center gap-1'>
+        {transport}
+        <LogRequestNoticeButton
+          log={notice.log}
+          other={notice.other}
+          defaultType='request_body_too_large'
+          renderTrigger={(open, disabled) => (
+            <TextTooltip content={label}>
+              <Button
+                variant='ghost'
+                aria-label={`${label} · ${size}`}
+                aria-haspopup='dialog'
+                disabled={disabled}
+                className={cn(
+                  badgeVariants({ variant: sizeVariant }),
+                  badgeLayout,
+                  'cursor-pointer',
+                  sizeVariant === 'warning'
+                    ? 'hover:bg-warning/20 hover:text-warning'
+                    : 'hover:bg-destructive/20 hover:text-destructive'
+                )}
+                onClick={open}
+              >
+                {size}
+              </Button>
+            </TextTooltip>
+          )}
+        />
+      </span>
+    )
+  }
+
   return (
     <span className='inline-flex items-center gap-1'>
       {transport}
@@ -62,7 +110,7 @@ export function LogRequestTransportBadge(props: LogRequestTransportBadgeProps) {
             sizeVariant === 'outline' ? transportClassName : badgeLayout
           }
         >
-          {formatBytes(props.requestSize, locale)}
+          {size}
         </Badge>
       </TextTooltip>
     </span>
