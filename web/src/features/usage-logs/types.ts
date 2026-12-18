@@ -677,6 +677,7 @@ export type RequestNotificationType =
   | 'frequent_requests'
   | 'model_switch'
   | 'client_model_mismatch'
+  | 'client_protocol_mismatch'
   | 'openai_responses'
   | 'request_body_too_large'
 
@@ -687,6 +688,7 @@ export interface RequestNoticePreview {
   template: 'orange' | 'red' | 'blue'
   image_url?: string
   advice?: string[]
+  recommended_client?: string
   field_icons?: string[]
   fields: { label: string; value: string }[]
 }

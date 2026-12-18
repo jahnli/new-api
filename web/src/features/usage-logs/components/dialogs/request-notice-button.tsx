@@ -38,6 +38,11 @@ import {
 } from '../../api'
 import type { UsageLog } from '../../data/schema'
 import { isWebSocketLog } from '../../lib/format'
+import {
+  getIncomingRelayFormat,
+  getMismatchedClient,
+  getProtocolMismatch,
+} from '../../lib/request-protocol'
 import type {
   LogOtherData,
   NotifyViolationRequest,
@@ -46,10 +51,20 @@ import type {
 import { LogUserIdentity } from '../log-user-identity'
 import { RequestNoticeDialog } from './request-notice-dialog'
 
+interface NoticeOption {
+  value: RequestNotificationType
+  label: string
+  icon: LucideIcon
+}
+
 interface RequestNoticeTriggerProps {
   other: LogOtherData | null
   defaultType?: RequestNotificationType
-  renderTrigger?: (open: () => void, disabled: boolean) => ReactNode
+  renderTrigger?: (
+    open: () => void,
+    disabled: boolean,
+    topic: string
+  ) => ReactNode
 }
 
 interface RequestNoticeButtonProps extends RequestNoticeTriggerProps {
@@ -65,7 +80,6 @@ export function LogRequestNoticeButton(
   props: RequestNoticeTriggerProps & { log: UsageLog }
 ) {
   const log = props.log
-  const conversion = props.other?.request_conversion
   return (
     <RequestNoticeButton
       key={`${log.user_id}-${log.request_id}`}
@@ -79,9 +93,6 @@ export function LogRequestNoticeButton(
       requestId={log.request_id}
       modelName={log.model_name}
       createdAt={log.created_at}
-      relayFormat={
-        Array.isArray(conversion) ? conversion.find(Boolean) : undefined
-      }
       other={props.other}
       defaultType={props.defaultType}
       renderTrigger={props.renderTrigger}
@@ -92,7 +103,38 @@ export function LogRequestNoticeButton(
 export function RequestNoticeButton(props: RequestNoticeButtonProps) {
   const { t, i18n } = useTranslation()
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const defaultType = props.defaultType ?? 'non_work_content'
+  const relayFormat = getIncomingRelayFormat(props.other, props.relayFormat)
+  const clientMismatch = getMismatchedClient(
+    props.other?.user_agent,
+    props.modelName
+  )
+  const protocolMismatch = getProtocolMismatch(
+    props.modelName,
+    props.other,
+    relayFormat
+  )
+  let mismatchOption: NoticeOption | undefined
+  if (clientMismatch && protocolMismatch) {
+    mismatchOption = {
+      value: 'client_protocol_mismatch',
+      label: t('Client and protocol mismatch'),
+      icon: MonitorCheck,
+    }
+  } else if (clientMismatch) {
+    mismatchOption = {
+      value: 'client_model_mismatch',
+      label: t('Client and model matching'),
+      icon: MonitorCheck,
+    }
+  } else if (protocolMismatch) {
+    mismatchOption = {
+      value: 'openai_responses',
+      label: t('Switch protocol'),
+      icon: Route,
+    }
+  }
+  const defaultType =
+    props.defaultType ?? mismatchOption?.value ?? 'non_work_content'
   const [notificationType, setNotificationType] =
     useState<RequestNotificationType>(defaultType)
   const notificationTypeId = useId()
@@ -100,7 +142,9 @@ export function RequestNoticeButton(props: RequestNoticeButtonProps) {
   const [targetVendorId, setTargetVendorId] = useState('')
   const canNotify = props.userId > 0
   const isModelSwitch = notificationType === 'model_switch'
-  const isProtocolSwitch = notificationType === 'openai_responses'
+  const isProtocolSwitch =
+    notificationType === 'openai_responses' ||
+    notificationType === 'client_protocol_mismatch'
   const requestSize = props.other?.request_size
   const hasRequestSize =
     requestSize != null &&
@@ -147,7 +191,7 @@ export function RequestNoticeButton(props: RequestNoticeButtonProps) {
       notificationType === 'request_body_too_large' ? requestSize : undefined,
     target_vendor_id: isModelSwitch ? Number(targetVendorId) : undefined,
     request_path: isProtocolSwitch ? props.other?.request_path : undefined,
-    relay_format: isProtocolSwitch ? props.relayFormat : undefined,
+    relay_format: isProtocolSwitch ? relayFormat : undefined,
     language: i18n.resolvedLanguage || i18n.language,
     client: props.other?.user_agent,
     request_id: props.requestId,
@@ -180,11 +224,7 @@ export function RequestNoticeButton(props: RequestNoticeButtonProps) {
 
   if (!canNotify) return null
 
-  const options: {
-    value: RequestNotificationType
-    label: string
-    icon: LucideIcon
-  }[] = [
+  const options: NoticeOption[] = [
     {
       value: 'non_work_content',
       label: t('Non-work content'),
@@ -205,17 +245,8 @@ export function RequestNoticeButton(props: RequestNoticeButtonProps) {
       label: t('Switch model'),
       icon: ArrowLeftRight,
     },
-    {
-      value: 'client_model_mismatch',
-      label: t('Client and model matching'),
-      icon: MonitorCheck,
-    },
-    {
-      value: 'openai_responses',
-      label: t('Switch protocol'),
-      icon: Route,
-    },
   ]
+  if (mismatchOption) options.push(mismatchOption)
   if (hasRequestSize) {
     options.push({
       value: 'request_body_too_large',
@@ -233,7 +264,11 @@ export function RequestNoticeButton(props: RequestNoticeButtonProps) {
   return (
     <>
       {props.renderTrigger ? (
-        props.renderTrigger(openNotice, notifyMutation.isPending)
+        props.renderTrigger(
+          openNotice,
+          notifyMutation.isPending,
+          options.find((option) => option.value === defaultType)?.label ?? ''
+        )
       ) : (
         <Button
           variant='destructive'

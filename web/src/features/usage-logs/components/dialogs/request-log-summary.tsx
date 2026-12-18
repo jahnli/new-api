@@ -4,6 +4,8 @@ import { formatLogQuota, formatTokens, formatUseTime } from '@/lib/format'
 
 import type { UsageLog } from '../../data/schema'
 import { parseLogOther } from '../../lib/format'
+import { getProtocolMismatch } from '../../lib/request-protocol'
+import { isTimingLogType } from '../../lib/utils'
 import { LogRequestTransportBadge } from '../log-request-transport-badge'
 import { DetailRow } from './log-detail-layout'
 
@@ -19,6 +21,9 @@ interface RequestLogSummaryProps {
 export function RequestLogSummary(props: RequestLogSummaryProps) {
   const { t } = useTranslation()
   const other = parseLogOther(props.log.other)
+  const mismatch = isTimingLogType(props.log.type)
+    ? getProtocolMismatch(props.log.model_name, other)
+    : undefined
 
   const cacheReadTokens = other?.cache_tokens || 0
   const cacheWrite5m = other?.cache_creation_tokens_5m || 0
@@ -139,13 +144,17 @@ export function RequestLogSummary(props: RequestLogSummaryProps) {
         <DetailRow label={t('IP Address')} value={props.log.ip} mono />
       )}
 
-      {(other?.request_path || /-ws-\d+$/.test(props.requestId)) && (
+      {(other?.request_path ||
+        mismatch ||
+        /-ws-\d+$/.test(props.requestId)) && (
         <DetailRow
           label={t('Request Protocol')}
           value={
             <LogRequestTransportBadge
               requestId={props.requestId}
               requestPath={other?.request_path}
+              mismatch={mismatch}
+              notice={mismatch && other ? { log: props.log, other } : undefined}
             />
           }
         />

@@ -252,19 +252,21 @@ func BuildViolationNoticeCard(requestTime string, requestID string, modelName st
 }
 
 const (
-	RequestNoticeNonWorkContent      = "non_work_content"
-	RequestNoticeSecurityRisk        = "security_risk"
-	RequestNoticeFrequentRequests    = "frequent_requests"
-	RequestNoticeModelSwitch         = "model_switch"
-	RequestNoticeClientModelMismatch = "client_model_mismatch"
-	RequestNoticeOpenAIResponses     = "openai_responses"
-	RequestNoticeBodyTooLarge        = "request_body_too_large"
-	RequestNoticeOffHours            = "off_hours"
+	RequestNoticeNonWorkContent         = "non_work_content"
+	RequestNoticeSecurityRisk           = "security_risk"
+	RequestNoticeFrequentRequests       = "frequent_requests"
+	RequestNoticeModelSwitch            = "model_switch"
+	RequestNoticeClientModelMismatch    = "client_model_mismatch"
+	RequestNoticeClientProtocolMismatch = "client_protocol_mismatch"
+	RequestNoticeOpenAIResponses        = "openai_responses"
+	RequestNoticeBodyTooLarge           = "request_body_too_large"
+	RequestNoticeOffHours               = "off_hours"
 )
 
 func isRequestGuidanceNotice(notificationType string) bool {
 	switch notificationType {
-	case RequestNoticeModelSwitch, RequestNoticeClientModelMismatch, RequestNoticeOpenAIResponses, RequestNoticeBodyTooLarge:
+	case RequestNoticeModelSwitch, RequestNoticeClientModelMismatch, RequestNoticeOpenAIResponses,
+		RequestNoticeClientProtocolMismatch, RequestNoticeBodyTooLarge:
 		return true
 	default:
 		return false
@@ -277,14 +279,15 @@ type RequestNoticeField struct {
 }
 
 type RequestNoticePreview struct {
-	Title      string               `json:"title"`
-	Content    string               `json:"content"`
-	Subtitle   string               `json:"subtitle,omitempty"`
-	Template   string               `json:"template"`
-	ImageURL   string               `json:"image_url,omitempty"`
-	Advice     []string             `json:"advice,omitempty"`
-	Fields     []RequestNoticeField `json:"fields"`
-	FieldIcons []string             `json:"field_icons,omitempty"`
+	Title             string               `json:"title"`
+	Content           string               `json:"content"`
+	Subtitle          string               `json:"subtitle,omitempty"`
+	Template          string               `json:"template"`
+	ImageURL          string               `json:"image_url,omitempty"`
+	Advice            []string             `json:"advice,omitempty"`
+	RecommendedClient string               `json:"recommended_client,omitempty"`
+	Fields            []RequestNoticeField `json:"fields"`
+	FieldIcons        []string             `json:"field_icons,omitempty"`
 }
 
 // Match the decimal units and single fractional digit of the usage log badge.
@@ -316,6 +319,7 @@ func BuildRequestNoticePreview(requestTime string, requestID string, modelName s
 	template := "red"
 	imageURL := ""
 	subtitle := ""
+	recommendedClient := ""
 	var advice []string
 	switch notificationType {
 	case "":
@@ -352,6 +356,23 @@ func BuildRequestNoticePreview(requestTime string, requestID string, modelName s
 		title = i18n.TranslateRequestNotice(lang, "request_notice.client_model_mismatch_title")
 		content = i18n.TranslateRequestNotice(lang, "request_notice.client_model_mismatch_content")
 		advice = append(advice, i18n.TranslateRequestNotice(lang, "request_notice.client_model_mismatch_advice"))
+		template = "orange"
+		imageURL = "/notice/client-model-match.png"
+	case RequestNoticeClientProtocolMismatch:
+		protocol := options.currentProtocol()
+		currentClient, targetClient, targetPath := combinedMismatchTarget(client, modelName, protocol)
+		if targetClient == "" {
+			return nil, common.NewMessage("Invalid parameters")
+		}
+		title = i18n.TranslateRequestNotice(lang, "request_notice.client_protocol_mismatch_title")
+		content = i18n.TranslateRequestNotice(lang, "request_notice.client_protocol_mismatch_content", map[string]any{"Model": modelName})
+		subtitle = i18n.TranslateRequestNotice(lang, "request_notice.client_protocol_mismatch_subtitle", map[string]any{
+			"Client": currentClient, "Protocol": protocol,
+		})
+		recommendedClient = targetClient
+		advice = append(advice, i18n.TranslateRequestNotice(lang, "request_notice.client_protocol_mismatch_advice", map[string]any{
+			"Client": targetClient, "Path": targetPath, "Protocol": RequestNoticeOptions{RequestPath: targetPath}.currentProtocol(),
+		}))
 		template = "orange"
 		imageURL = "/notice/client-model-match.png"
 	case RequestNoticeOpenAIResponses:
@@ -397,7 +418,10 @@ func BuildRequestNoticePreview(requestTime string, requestID string, modelName s
 		RequestNoticeField{Label: i18n.TranslateRequestNotice(lang, "request_notice.request_id"), Value: requestID},
 		RequestNoticeField{Label: i18n.TranslateRequestNotice(lang, "request_notice.client"), Value: client},
 	)
-	return &RequestNoticePreview{Title: title, Content: content, Subtitle: subtitle, Template: template, ImageURL: imageURL, Advice: advice, Fields: fields}, nil
+	return &RequestNoticePreview{
+		Title: title, Content: content, Subtitle: subtitle, Template: template, ImageURL: imageURL,
+		Advice: advice, RecommendedClient: recommendedClient, Fields: fields,
+	}, nil
 }
 
 func BuildRequestNoticeCard(requestTime string, requestID string, modelName string, notificationType string, client string, lang string, targetVendorName string) (string, error) {
@@ -475,7 +499,7 @@ func sendFeishuRequestNotice(ctx context.Context, token, recipient string, previ
 		}
 		if notificationType == RequestNoticeSecurityRisk {
 			filenames = append(filenames, "security-alert/key.png", "security-alert/prohibition.png", "security-alert/security.png")
-		} else if isGuidance {
+		} else if isGuidance && preview.RecommendedClient == "" {
 			filenames = append(filenames, "warn/alarm.png")
 		}
 		for _, filename := range filenames {
@@ -538,17 +562,27 @@ func buildNoticePreviewCard(preview *RequestNoticePreview, notificationType stri
 				{"tag": "markdown", "content": "**" + preview.Content + "**", "text_size": "heading"},
 			},
 		}
-		if isGuidance {
+		if preview.RecommendedClient != "" {
+			heading := escapeFeishuMarkdown(preview.Content)
+			heading = strings.NewReplacer("<", "&lt;", ">", "&gt;").Replace(heading)
+			textColumn["elements"] = []map[string]any{{"tag": "markdown", "content": "**" + heading + "**", "text_size": "heading"}}
+		} else if isGuidance {
 			textColumn["elements"] = []map[string]any{{"tag": "div", "text": map[string]string{"tag": "plain_text", "content": preview.Content, "text_size": "heading"}}}
 		}
 		if preview.Subtitle != "" {
 			subtitle := map[string]string{"tag": "plain_text", "content": preview.Subtitle}
-			if notificationType != RequestNoticeOpenAIResponses {
+			if notificationType != RequestNoticeOpenAIResponses && preview.RecommendedClient == "" {
 				subtitle["text_color"] = "grey"
 			}
 			textColumn["elements"] = append(textColumn["elements"].([]map[string]any), map[string]any{"tag": "div", "text": subtitle})
 		}
 		for i, text := range preview.Advice {
+			if preview.RecommendedClient != "" {
+				textColumn["elements"] = append(textColumn["elements"].([]map[string]any), map[string]any{
+					"tag": "markdown", "content": preview.formatAdvice(escapeFeishuMarkdown(text)),
+				})
+				continue
+			}
 			adviceColumns := []map[string]any{}
 			iconIndex := len(preview.Fields) + i
 			if isGuidance {

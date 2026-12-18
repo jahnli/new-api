@@ -41,11 +41,13 @@ import { useAuthStore } from '@/stores/auth-store'
 import type { UsageLog } from '../data/schema'
 import { useShowModelMappingDetails } from '../hooks/use-show-model-mapping-details'
 import { formatModelName, logTokenName, parseLogOther } from '../lib/format'
+import { getProtocolMismatch } from '../lib/request-protocol'
 import {
   getLogTypeConfig,
   isDisplayableLogType,
   isTimingLogType,
 } from '../lib/utils'
+import { LogClientName } from './log-client-name'
 import { LogRequestTransportBadge } from './log-request-transport-badge'
 import { ModelBadge, ResponseModelDetails } from './model-badge'
 import { StreamTpsCell, TimingMetricsCell } from './timing-metrics-cell'
@@ -84,6 +86,9 @@ export function CommonLogMobileCard<TData>(props: {
   const other = parseLogOther(log.other)
   const displayable = isDisplayableLogType(log.type)
   const timing = isTimingLogType(log.type)
+  const notice =
+    timing && sensitiveVisible && other ? { log, other } : undefined
+  const showClient = props.cells.has('user_agent')
   const model = formatModelName(log)
   const showModelMappingDetails = useShowModelMappingDetails()
   const config = getLogTypeConfig(log.type, other)
@@ -202,16 +207,13 @@ export function CommonLogMobileCard<TData>(props: {
                 <LogRequestTransportBadge
                   requestId={log.request_id}
                   requestPath={other?.request_path}
-                  requestSize={
-                    props.cells.has('user_agent')
-                      ? other?.request_size
+                  requestSize={showClient ? other?.request_size : undefined}
+                  mismatch={
+                    showClient
+                      ? getProtocolMismatch(log.model_name, other)
                       : undefined
                   }
-                  notice={
-                    isSuperAdmin && sensitiveVisible && other
-                      ? { log, other }
-                      : undefined
-                  }
+                  notice={notice}
                 />
               )}
             </div>
@@ -258,6 +260,14 @@ export function CommonLogMobileCard<TData>(props: {
             </div>
           )}
       </div>
+      {showClient && timing && (
+        <LogClientName
+          client={other?.user_agent}
+          modelName={log.model_name}
+          notice={notice}
+          mobile
+        />
+      )}
       {visibleMetadata.length > 0 && (
         <div className='grid min-w-0 grid-cols-2 gap-x-4 gap-y-0.5'>
           {visibleMetadata.map((id) => {

@@ -151,7 +151,9 @@ export function RequestContentDialog(props: RequestContentDialogProps) {
                 user={props.user}
                 requestId={props.requestMessage.request_id}
                 userId={props.requestMessage.user_id}
-                modelName={props.requestMessage.model_name || ''}
+                modelName={
+                  props.log?.model_name || props.requestMessage.model_name || ''
+                }
                 createdAt={props.requestMessage.created_at || 0}
                 relayFormat={props.requestMessage.relay_format}
                 other={props.other ?? null}

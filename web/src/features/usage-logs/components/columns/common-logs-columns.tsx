@@ -79,6 +79,7 @@ import {
   renderAuditContent,
   renderLogContent,
 } from '../../lib/format'
+import { getProtocolMismatch } from '../../lib/request-protocol'
 import {
   getLogTypeConfig,
   isDisplayableLogType,
@@ -88,6 +89,7 @@ import {
 import type { LogOtherData } from '../../types'
 import { DetailsDialog } from '../dialogs/details-dialog'
 import { RequestContentDialog } from '../dialogs/request-content-dialog'
+import { LogClientName } from '../log-client-name'
 import { LogCostDisplay } from '../log-cost-display'
 import { LogIpAddress } from '../log-ip-address'
 import { LogRequestTransportBadge } from '../log-request-transport-badge'
@@ -1053,32 +1055,23 @@ export function useCommonLogsColumns(
         if (!isDisplayableLogType(log.type)) return null
 
         const other = parseLogOther(log.other)
-        const client = other?.user_agent
+        const timing = isTimingLogType(log.type)
+        const notice =
+          timing && sensitiveVisible && other ? { log, other } : undefined
         return (
           <div className='flex max-w-[150px] min-w-0 flex-col gap-0.5'>
-            {client ? (
-              <TextTooltip
-                content={client}
-                onlyWhenOverflow
-                contentClassName='max-w-md font-mono text-xs break-all'
-              >
-                <span className='text-muted-foreground/85 block truncate font-mono text-xs !font-normal'>
-                  {client}
-                </span>
-              </TextTooltip>
-            ) : (
-              <span className='text-muted-foreground/40 !font-normal'>—</span>
-            )}
-            {isTimingLogType(log.type) && (
+            <LogClientName
+              client={other?.user_agent}
+              modelName={timing ? log.model_name : undefined}
+              notice={notice}
+            />
+            {timing && (
               <LogRequestTransportBadge
                 requestId={log.request_id}
                 requestPath={other?.request_path}
                 requestSize={other?.request_size}
-                notice={
-                  isSuperAdmin && !demoMode && sensitiveVisible && other
-                    ? { log, other }
-                    : undefined
-                }
+                mismatch={getProtocolMismatch(log.model_name, other)}
+                notice={notice}
               />
             )}
           </div>

@@ -83,6 +83,7 @@ import {
   renderLogContent,
 } from '../../lib/format'
 import { buildQuotaAuditOperation } from '../../lib/quota-audit-operation'
+import { getProtocolMismatch } from '../../lib/request-protocol'
 import {
   getLogTypeConfig,
   isPerCallBilling,
@@ -90,6 +91,7 @@ import {
 } from '../../lib/utils'
 import { USAGE_BILLING_PATH, type LogOtherData } from '../../types'
 import { LogRequestTransportBadge } from '../log-request-transport-badge'
+import { LogProtocolWarning } from '../log-request-warning'
 import { LogUserIdentity } from '../log-user-identity'
 import { ResponseModelDetails } from '../model-badge'
 import { PluginAuthorLink } from '../plugin-author-link'
@@ -779,6 +781,11 @@ export function DetailsDialog(props: DetailsDialogProps) {
     props.isAdmin &&
     props.log.type !== 6 &&
     (other?.request_path || conversionChain.length > 0)
+  const mismatch = showTiming
+    ? getProtocolMismatch(props.log.model_name, other)
+    : undefined
+  const visiblePath = showConversion && other?.request_path
+  const notice = mismatch && other ? { log: props.log, other } : undefined
 
   const useChannel = other?.admin_info?.use_channel
   const visibleUseChannel = demoMode
@@ -833,7 +840,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
           )}
           {canSendNotice &&
             !demoMode &&
-            isTimingLogType(props.log.type) &&
+            showTiming &&
             props.log.user_id > 0 &&
             props.log.request_id && (
               <div className='mr-8 ml-auto'>
@@ -955,13 +962,17 @@ export function DetailsDialog(props: DetailsDialogProps) {
               }
             />
           )}
-          {(other?.request_path || /-ws-\d+$/.test(props.log.request_id)) && (
+          {(other?.request_path ||
+            mismatch ||
+            /-ws-\d+$/.test(props.log.request_id)) && (
             <DetailRow
               label={t('Request Protocol')}
               value={
                 <LogRequestTransportBadge
                   requestId={props.log.request_id}
                   requestPath={other?.request_path}
+                  mismatch={visiblePath ? undefined : mismatch}
+                  notice={notice}
                 />
               }
             />
@@ -982,10 +993,21 @@ export function DetailsDialog(props: DetailsDialogProps) {
                 aria-label={t('Copy to clipboard')}
               />
               <div className='min-w-0 space-y-1 pr-6'>
-                {other?.request_path && (
+                {visiblePath && (
                   <DetailRow
                     label={t('Path')}
-                    value={other.request_path}
+                    value={
+                      mismatch ? (
+                        <LogProtocolWarning
+                          mismatch={mismatch}
+                          value={visiblePath}
+                          className='h-auto max-w-full rounded-md px-1.5 py-0.5 font-mono font-normal'
+                          notice={notice}
+                        />
+                      ) : (
+                        visiblePath
+                      )
+                    }
                     mono
                   />
                 )}

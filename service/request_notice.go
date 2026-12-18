@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/mail"
+	"regexp"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
@@ -48,6 +49,46 @@ func (options RequestNoticeOptions) currentProtocol() string {
 	default:
 		return ""
 	}
+}
+
+var (
+	noticeClaudeModel = regexp.MustCompile(`^(?:(?:[a-z]+\.)?anthropic\.)?claude(?:[-_.\d]|$)`)
+	noticeGPTModel    = regexp.MustCompile(`^gpt(?:[-_.\d]|$)`)
+)
+
+// A combined notice must have both mismatches. Match the same incoming
+// client and requested model as the usage log, never the upstream mapping.
+func combinedMismatchTarget(client, modelName, protocol string) (currentClient, targetClient, targetPath string) {
+	if protocol == "" {
+		return "", "", ""
+	}
+	app, _, _ := strings.Cut(client, "/")
+	app = strings.ToLower(strings.TrimSpace(app))
+	app = strings.ReplaceAll(strings.ReplaceAll(app, "_", "-"), " ", "-")
+	model := strings.ToLower(strings.TrimSpace(modelName))
+	model = model[strings.LastIndexByte(model, '/')+1:]
+	switch app {
+	case "claude-cli", "claude-code", "claudecode":
+		if noticeGPTModel.MatchString(model) && protocol != "OpenAI Responses" {
+			currentClient = "Claude Code"
+			if app == "claude-cli" {
+				currentClient = "Claude CLI"
+			}
+			return currentClient, "Codex", "/v1/responses"
+		}
+	case "codex", "codex-desktop", "codex-cli", "codex-cli-rs", "codex-vscode", "codex-sdk", "codex-sdk-ts":
+		if noticeClaudeModel.MatchString(model) && protocol != "Anthropic Messages" {
+			return "Codex", "Claude Code", "/v1/messages"
+		}
+	}
+	return "", "", ""
+}
+
+func (preview *RequestNoticePreview) formatAdvice(escapedText string) string {
+	if preview.RecommendedClient == "" {
+		return escapedText
+	}
+	return "💡 " + escapedText
 }
 
 // PrepareUserRequestNotice resolves the recipient's company for both preview and
@@ -105,12 +146,16 @@ func PrepareUserRequestNotice(user *model.User, preview *RequestNoticePreview) (
 	// delimiters before passing them to the shared platform/email renderers.
 	escape := strings.NewReplacer("\\", "\\\\", "`", "\\`", "*", "\\*", "_", "\\_", "~", "\\~", "[", "\\[", "]", "\\]", "<", "&lt;", ">", "&gt;", "#", "\\#", "+", "\\+", "-", "\\-", "!", "\\!", "|", "\\|", ".", "\\.")
 	var content strings.Builder
-	content.WriteString(escape.Replace(preview.Content))
+	heading := escape.Replace(preview.Content)
+	if preview.RecommendedClient != "" {
+		heading = "**" + heading + "**"
+	}
+	content.WriteString(heading)
 	if preview.Subtitle != "" {
 		content.WriteString("\n\n" + escape.Replace(preview.Subtitle))
 	}
 	for _, advice := range preview.Advice {
-		content.WriteString("\n\n" + escape.Replace(advice))
+		content.WriteString("\n\n" + preview.formatAdvice(escape.Replace(advice)))
 	}
 	for _, field := range preview.Fields {
 		fmt.Fprintf(&content, "\n\n**%s**\n\n%s", escape.Replace(field.Label), escape.Replace(field.Value))

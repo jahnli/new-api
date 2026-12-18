@@ -11,6 +11,7 @@ export function RequestNoticePreviewCard(props: {
   preview: RequestNoticePreview
 }) {
   const { t } = useTranslation()
+  const recommendedClient = props.preview.recommended_client
   const isClientModelMatch =
     props.preview.image_url === '/notice/client-model-match.png'
   const isModelSwitch = props.preview.image_url === '/notice/model-switch.png'
@@ -65,7 +66,9 @@ export function RequestNoticePreviewCard(props: {
                   <p
                     className={cn(
                       'text-sm leading-relaxed',
-                      !isProtocolSwitch && 'text-[#8f959e]'
+                      !isProtocolSwitch &&
+                        !recommendedClient &&
+                        'text-[#8f959e]'
                     )}
                   >
                     {props.preview.subtitle}
@@ -73,26 +76,39 @@ export function RequestNoticePreviewCard(props: {
                 )}
                 {props.preview.advice && (
                   <ul className='space-y-2'>
-                    {props.preview.advice.map((text, index) => (
-                      <li
-                        key={text}
-                        className='flex items-center gap-2 text-sm'
-                      >
-                        <img
-                          src={
-                            isGuidance
-                              ? '/notice/warn/alarm.png'
-                              : `/notice/security-alert/${['key.png', 'prohibition.png', 'security.png'][index]}`
-                          }
-                          alt=''
-                          className={cn(
-                            'shrink-0',
-                            isGuidance ? 'size-5' : 'size-6'
-                          )}
-                        />
-                        <span>{text}</span>
-                      </li>
-                    ))}
+                    {props.preview.advice.map((text, index) => {
+                      if (recommendedClient) {
+                        return (
+                          <li
+                            key={text}
+                            className='flex items-start gap-2 text-sm'
+                          >
+                            <span aria-hidden='true'>💡</span>
+                            <span>{text}</span>
+                          </li>
+                        )
+                      }
+                      return (
+                        <li
+                          key={text}
+                          className='flex items-center gap-2 text-sm'
+                        >
+                          <img
+                            src={
+                              isGuidance
+                                ? '/notice/warn/alarm.png'
+                                : `/notice/security-alert/${['key.png', 'prohibition.png', 'security.png'][index]}`
+                            }
+                            alt=''
+                            className={cn(
+                              'shrink-0',
+                              isGuidance ? 'size-5' : 'size-6'
+                            )}
+                          />
+                          <span>{text}</span>
+                        </li>
+                      )
+                    })}
                   </ul>
                 )}
               </div>

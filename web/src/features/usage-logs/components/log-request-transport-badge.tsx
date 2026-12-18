@@ -1,29 +1,37 @@
 import { useTranslation } from 'react-i18next'
 
 import { TextTooltip } from '@/components/text-tooltip'
-import { Badge, badgeVariants } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatBytes } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-import type { UsageLog } from '../data/schema'
 import { isWebSocketLog } from '../lib/format'
-import type { LogOtherData } from '../types'
-import { LogRequestNoticeButton } from './dialogs/request-notice-button'
+import type { ProtocolMismatch } from '../lib/request-protocol'
+import {
+  LogProtocolWarning,
+  LogRequestWarning,
+  type LogWarningNotice,
+} from './log-request-warning'
 
 interface LogRequestTransportBadgeProps {
   requestId: string
   requestPath?: string
   requestSize?: number
-  notice?: { log: UsageLog; other: LogOtherData }
+  mismatch?: ProtocolMismatch
+  notice?: LogWarningNotice
 }
 
 export function LogRequestTransportBadge(props: LogRequestTransportBadgeProps) {
   const { t, i18n } = useTranslation()
   const isWebSocket = isWebSocketLog(props.requestId, props.requestPath)
 
-  if (!isWebSocket && !props.requestPath && props.requestSize == null) {
+  if (
+    !isWebSocket &&
+    !props.requestPath &&
+    props.requestSize == null &&
+    !props.mismatch
+  ) {
     return null
   }
 
@@ -35,14 +43,25 @@ export function LogRequestTransportBadge(props: LogRequestTransportBadgeProps) {
       ? 'border-info/15 bg-info/5 text-info/85'
       : 'border-border/50 bg-muted/30 text-muted-foreground/85'
   )
-  const transport = (
+  let transportLabel = isWebSocket ? t('WS') : t('HTTP')
+  if (!isWebSocket && !props.requestPath && props.requestSize == null) {
+    transportLabel = t('API protocol')
+  }
+  const transport = props.mismatch ? (
+    <LogProtocolWarning
+      mismatch={props.mismatch}
+      value={transportLabel}
+      className={badgeLayout}
+      notice={props.notice}
+    />
+  ) : (
     <TextTooltip content={isWebSocket ? t('WebSocket') : undefined}>
       <Badge
         variant='outline'
         tabIndex={isWebSocket ? 0 : undefined}
         className={transportClassName}
       >
-        {isWebSocket ? t('WS') : t('HTTP')}
+        {transportLabel}
       </Badge>
     </TextTooltip>
   )
@@ -57,62 +76,28 @@ export function LogRequestTransportBadge(props: LogRequestTransportBadgeProps) {
 
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const size = formatBytes(props.requestSize, locale)
-  const notice = props.notice
-  if (
-    sizeVariant !== 'outline' &&
-    notice &&
-    notice.log.user_id > 0 &&
-    notice.log.request_id?.trim() &&
-    Number.isSafeInteger(props.requestSize)
-  ) {
-    const label = `${t('Send notification')} · ${t('Request body too large')}`
-    return (
-      <span className='inline-flex items-center justify-between gap-1'>
-        {transport}
-        <LogRequestNoticeButton
-          log={notice.log}
-          other={notice.other}
-          defaultType='request_body_too_large'
-          renderTrigger={(open, disabled) => (
-            <TextTooltip content={label}>
-              <Button
-                variant='ghost'
-                aria-label={`${label} · ${size}`}
-                aria-haspopup='dialog'
-                disabled={disabled}
-                className={cn(
-                  badgeVariants({ variant: sizeVariant }),
-                  badgeLayout,
-                  'cursor-pointer',
-                  sizeVariant === 'warning'
-                    ? 'hover:bg-warning/20 hover:text-warning'
-                    : 'hover:bg-destructive/20 hover:text-destructive'
-                )}
-                onClick={open}
-              >
-                {size}
-              </Button>
-            </TextTooltip>
-          )}
-        />
-      </span>
-    )
-  }
 
   return (
     <span className='inline-flex items-center justify-between gap-1'>
       {transport}
-      <TextTooltip content={t('Request Body Size')}>
-        <Badge
+      {sizeVariant === 'outline' ? (
+        <TextTooltip content={t('Request Body Size')}>
+          <Badge variant='outline' tabIndex={0} className={transportClassName}>
+            {size}
+          </Badge>
+        </TextTooltip>
+      ) : (
+        <LogRequestWarning
+          type='request_body_too_large'
           variant={sizeVariant}
-          tabIndex={0}
-          className={
-            sizeVariant === 'outline' ? transportClassName : badgeLayout
+          value={size}
+          message={t('Request body too large')}
+          notice={
+            Number.isSafeInteger(props.requestSize) ? props.notice : undefined
           }
-        >
-          {size}
-        </Badge>
-      </TextTooltip>
+          className={badgeLayout}
+        />
+      )}
     </span>
   )
 }

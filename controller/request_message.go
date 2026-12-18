@@ -135,7 +135,8 @@ func requestMessageNotice(c *gin.Context, previewOnly bool) {
 	}
 	switch request.NotificationType {
 	case "", service.RequestNoticeNonWorkContent, service.RequestNoticeSecurityRisk, service.RequestNoticeFrequentRequests,
-		service.RequestNoticeClientModelMismatch, service.RequestNoticeOpenAIResponses, service.RequestNoticeBodyTooLarge:
+		service.RequestNoticeClientModelMismatch, service.RequestNoticeOpenAIResponses, service.RequestNoticeClientProtocolMismatch,
+		service.RequestNoticeBodyTooLarge:
 	case service.RequestNoticeModelSwitch:
 		if request.TargetVendorId <= 0 {
 			common.ApiErrorT(c, "Select a target model series")

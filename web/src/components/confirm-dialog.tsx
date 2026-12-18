@@ -45,6 +45,7 @@ type ConfirmDialogProps = {
   closeOnOutsideClick?: boolean
   className?: string
   children?: React.ReactNode
+  initialFocus?: React.ComponentProps<typeof AlertDialogContent>['initialFocus']
   finalFocus?: React.ComponentProps<typeof AlertDialogContent>['finalFocus']
 }
 
@@ -62,6 +63,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
     closeOnOutsideClick = false,
     disabled = false,
     handleConfirm,
+    initialFocus,
     finalFocus,
     ...actions
   } = props
@@ -69,6 +71,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
     <AlertDialog {...actions}>
       <AlertDialogContent
         className={cn(className)}
+        initialFocus={initialFocus}
         finalFocus={finalFocus}
         onBackdropClick={
           closeOnOutsideClick && !isLoading
