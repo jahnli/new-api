@@ -2,10 +2,10 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"net/http"
-	"path"
 	"regexp"
 	"sort"
 	"strconv"
@@ -17,7 +17,6 @@ import (
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
-	"github.com/QuantumNous/new-api/web"
 
 	"golang.org/x/sync/singleflight"
 )
@@ -405,6 +404,8 @@ func BuildRequestNoticeCard(requestTime string, requestID string, modelName stri
 	return buildRequestNoticeCard(requestTime, requestID, modelName, notificationType, client, lang, targetVendorName, "", nil)
 }
 
+var errFeishuInvalidNoticeImage = errors.New("飞书通知图片已失效")
+
 func SendRequestNotice(ctx context.Context, message NotificationMessage, preview *RequestNoticePreview, notificationType string) error {
 	if message.Channel != model.CompanyPlatformFeishu {
 		_, err := SendNotificationMessage(ctx, message, message.Recipients[0])
@@ -418,17 +419,39 @@ func SendRequestNotice(ctx context.Context, message NotificationMessage, preview
 	if err != nil {
 		return err
 	}
-	token, err := feishuGetTenantAccessToken(feishuSyncConfig{AppID: config.Feishu.AppID, AppSecret: config.Feishu.AppSecret})
-	if err != nil {
-		return fmt.Errorf("获取飞书应用授权失败，请检查公司应用配置")
-	}
-	imageKey := ""
-	if preview.ImageURL != "" {
-		data, err := web.NoticeImages.ReadFile("public" + preview.ImageURL)
-		if err != nil {
-			return fmt.Errorf("read notice image: %w", err)
+	images := feishuNoticeImages{companyID: company.Id, appID: config.Feishu.AppID}
+	tokenRefreshed := false
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
 		}
-		imageKey, err = uploadFeishuNotificationImage(ctx, token, notificationImageUpload{Filename: path.Base(preview.ImageURL), Data: data})
+		token, err := getCompanyFeishuToken(company.Id, config.Feishu)
+		if err != nil {
+			return fmt.Errorf("获取飞书应用授权失败，请检查公司应用配置")
+		}
+		images.cached = make(map[string]string)
+		err = sendFeishuRequestNotice(ctx, token, message.Recipients[0], preview, notificationType, &images)
+		// Retry only explicit rejections, never a send with unknown delivery.
+		switch {
+		case errors.Is(err, errFeishuInvalidTenantToken):
+			invalidateCompanyFeishuToken(company.Id, config.Feishu, token)
+			if tokenRefreshed {
+				return err
+			}
+			tokenRefreshed = true
+		case errors.Is(err, errFeishuInvalidNoticeImage) && images.rejected == nil && len(images.cached) > 0:
+			images.rejected = images.cached
+		default:
+			return err
+		}
+	}
+}
+
+func sendFeishuRequestNotice(ctx context.Context, token, recipient string, preview *RequestNoticePreview, notificationType string, images *feishuNoticeImages) error {
+	imageKey := ""
+	var err error
+	if preview.ImageURL != "" {
+		imageKey, err = images.imageKey(ctx, token, "public"+preview.ImageURL)
 		if err != nil {
 			return fmt.Errorf("upload notice image: %w", err)
 		}
@@ -460,11 +483,7 @@ func SendRequestNotice(ctx context.Context, message NotificationMessage, preview
 				iconKeys = append(iconKeys, "")
 				continue
 			}
-			data, err := web.NoticeImages.ReadFile("public/notice/" + filename)
-			if err != nil {
-				return fmt.Errorf("read notice icon: %w", err)
-			}
-			key, err := uploadFeishuNotificationImage(ctx, token, notificationImageUpload{Filename: path.Base(filename), Data: data})
+			key, err := images.imageKey(ctx, token, "public/notice/"+filename)
 			if err != nil {
 				return fmt.Errorf("upload notice icon: %w", err)
 			}
@@ -476,19 +495,28 @@ func SendRequestNotice(ctx context.Context, message NotificationMessage, preview
 		return err
 	}
 	body, status, err := notificationProviderRequest(ctx, http.MethodPost, feishuBaseURL+"/im/v1/messages?receive_id_type=open_id", map[string]string{
-		"receive_id": message.Recipients[0], "msg_type": "interactive", "content": card,
+		"receive_id": recipient, "msg_type": "interactive", "content": card,
 	}, token, true)
 	if err != nil {
 		return err
 	}
 	var response struct {
-		Code int `json:"code"`
+		Code *int   `json:"code"`
+		Msg  string `json:"msg"`
 	}
-	if common.Unmarshal(body, &response) != nil {
+	if common.Unmarshal(body, &response) != nil || response.Code == nil {
 		return fmt.Errorf("%w: 飞书响应无法解析", ErrNotificationDeliveryUnknown)
 	}
-	if status != http.StatusOK || response.Code != 0 {
-		return fmt.Errorf("飞书通知发送失败，状态码 %d，错误码 %d", status, response.Code)
+	code := *response.Code
+	if isFeishuInvalidTenantTokenCode(code) {
+		return fmt.Errorf("飞书通知发送失败，状态码 %d，错误码 %d: %w", status, code, errFeishuInvalidTenantToken)
+	}
+	// 230099 covers all card errors. Only subcode 200570 means invalid image keys.
+	if code == 230099 && strings.Contains(response.Msg, "ErrCode: 200570;") {
+		return fmt.Errorf("%w，状态码 %d，错误码 %d", errFeishuInvalidNoticeImage, status, code)
+	}
+	if status != http.StatusOK || code != 0 {
+		return fmt.Errorf("飞书通知发送失败，状态码 %d，错误码 %d", status, code)
 	}
 	return nil
 }

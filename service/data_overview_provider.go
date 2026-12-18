@@ -208,23 +208,40 @@ func fetchCompanyMemberDetailsFromProvider(company *model.Company, departmentID 
 	return value.([]overviewMember), nil
 }
 
+func companyFeishuTokenKey(companyID int, config model.CompanyFeishuConfig) string {
+	return companyOverviewCacheKey(companyID, "feishu-token", common.HmacSha256(config.AppID, config.AppSecret))
+}
+
+func invalidateCompanyFeishuToken(companyID int, config model.CompanyFeishuConfig, rejected string) {
+	key := companyFeishuTokenKey(companyID, config)
+	// A concurrent request may already have replaced the rejected token.
+	if entry, ok := companyOverviewCache.Load(key); ok && entry.(companyOverviewCacheEntry).value == rejected {
+		companyOverviewCache.CompareAndDelete(key, entry)
+	}
+}
+
 func getCompanyFeishuToken(companyID int, config model.CompanyFeishuConfig) (string, error) {
 	if config.AppID == "" || config.AppSecret == "" {
 		return "", fmt.Errorf("company %d feishu credentials are incomplete", companyID)
 	}
-	cacheKey := companyOverviewCacheKey(companyID, "feishu-token", "")
-	if cached, ok := loadCompanyOverviewCache(cacheKey); ok {
-		return cached.(string), nil
-	}
-	token, expiresIn, err := requestCompanyFeishuToken(feishuSyncConfig{AppID: config.AppID, AppSecret: config.AppSecret})
+	cacheKey := companyFeishuTokenKey(companyID, config)
+	value, err, _ := companyOverviewSingleflight.Do(cacheKey, func() (any, error) {
+		if cached, ok := loadCompanyOverviewCache(cacheKey); ok {
+			return cached, nil
+		}
+		token, expiresIn, err := requestCompanyFeishuToken(feishuSyncConfig{AppID: config.AppID, AppSecret: config.AppSecret})
+		if err != nil {
+			return nil, err
+		}
+		if ttl := expiresIn - time.Minute; ttl > 0 {
+			storeCompanyOverviewCache(cacheKey, token, ttl)
+		}
+		return token, nil
+	})
 	if err != nil {
 		return "", err
 	}
-	cacheTTL := expiresIn - time.Minute
-	if cacheTTL > 0 {
-		storeCompanyOverviewCache(cacheKey, token, cacheTTL)
-	}
-	return token, nil
+	return value.(string), nil
 }
 
 func fetchFeishuCompanyDirectory(company *model.Company, config model.CompanyFeishuConfig) (*overviewDirectory, error) {
@@ -279,10 +296,13 @@ func withRefreshedCompanyFeishuToken[T any](companyID int, config model.CompanyF
 		if err == nil {
 			return result, nil
 		}
-		if attempt == 1 || !isFeishuInvalidAccessTokenError(err) {
+		if !isFeishuInvalidAccessTokenError(err) {
 			return zero, err
 		}
-		companyOverviewCache.Delete(companyOverviewCacheKey(companyID, "feishu-token", ""))
+		invalidateCompanyFeishuToken(companyID, config, token)
+		if attempt == 1 {
+			return zero, err
+		}
 	}
 	return zero, errors.New("feishu access token refresh failed")
 }

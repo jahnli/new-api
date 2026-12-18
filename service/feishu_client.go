@@ -3,6 +3,7 @@ package service
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -61,12 +62,22 @@ type feishuAPIResult struct {
 	Data json.RawMessage `json:"data"`
 }
 
+var errFeishuInvalidTenantToken = errors.New("invalid Feishu tenant access token")
+
+func isFeishuInvalidTenantTokenCode(code int) bool {
+	return code == 99991663 || code == 99991665
+}
+
 func feishuCheckResult(respBody []byte, status int) (*feishuAPIResult, error) {
+	var r feishuAPIResult
+	err := common.Unmarshal(respBody, &r)
+	if err == nil && status < 500 && isFeishuInvalidTenantTokenCode(r.Code) {
+		return nil, fmt.Errorf("%w: feishu code=%d", errFeishuInvalidTenantToken, r.Code)
+	}
 	if status < 200 || status >= 300 {
 		return nil, fmt.Errorf("http %d: %s", status, string(respBody))
 	}
-	var r feishuAPIResult
-	if err := common.Unmarshal(respBody, &r); err != nil {
+	if err != nil {
 		return nil, fmt.Errorf("decode response: %w", err)
 	}
 	if r.Code != 0 {
