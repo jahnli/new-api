@@ -9,6 +9,7 @@
 - 使用与审计保存原始 User-Agent，最多 512 个 Unicode 字符；新审计只写顶层字段，旧重复元数据兼容读取，错误日志同步记录客户端信息，仅影响新记录。
 - 普通日志支持时间、类型、角色、用户、分组、渠道、请求及上游请求 ID 筛选。模型可多选或自定义，逗号多值作 OR 匹配；渠道可搜索下拉，启用、优先级及权重排序，后端兼容 ID 精确和名称不区分大小写包含匹配。
 - 渠道位于主筛选，请求 ID 位于默认收起的高级筛选。桌面端可手动展开高级筛选，展开按钮不显示条件数。日志类型分页独立，默认每页 10 条，详情固定右侧。
+- 从用户管理或数据总览的部门人员列表进入「用户统计」，在「近期使用日志」中打开「日志详情」后，点击详情弹框外部只关闭详情。「用户统计」保持打开，所选时间范围和日志页码不变。
 - 普通日志中，管理员可在桌面筛选栏右上角的「展开 / 收起」按钮旁切换「全部 / 仅自己」。选中「仅自己」即可启用「重置」，无需设置其他条件。移动端在筛选抽屉中切换，「仅自己」计为一项筛选条件。
 - 点击「重置」后，管理员回到「全部」，普通用户仍只能查看本人的日志。其他筛选条件和分页一并恢复默认值。
 - 普通日志桌面端的「模型」列默认宽度为 200px，「IP 地址」列为 140px。「令牌」列默认宽度和最大宽度均为 95px，名称和分组信息超出时截断。「渠道」列仅超级管理员可见，默认宽度和最大宽度均为 90px。
@@ -84,6 +85,7 @@
 
 ## 主要入口
 
+- `web/src/features/data-overview/components/user-stats-dialog.tsx` 通过 `user-logs-section.tsx` 展示近期使用日志。`web/src/features/usage-logs/components/dialogs/details-dialog.tsx` 使用共享 `Dialog` 的 `forceRenderOverlay` 为嵌套的详情弹框单独渲染遮罩。
 - `web/src/features/system-settings/security/audit-section.tsx` 保存模型映射展示选项，`controller/misc.go` 通过站点状态下发。`web/src/features/usage-logs/hooks/use-show-model-mapping-details.ts` 统一合并开关与超级管理员身份，`web/src/features/usage-logs/components/` 下的 `model-badge.tsx` 和 `common-log-mobile-card.tsx` 据此控制桌面与移动端展示。
 - `model/log_key_filter.go` 生成候选并按历史名称匹配日志。`router/api-router.go`、`middleware/access_token_routes.go` 和 `controller/log.go` 分别接入全部与个人范围的候选查询。
 - `web/src/features/usage-logs/components/log-key-name-filter.tsx` 与 `web/src/components/ui/combobox-input.tsx` 支持候选选择和自由输入。`web/src/routes/_authenticated/usage-logs/$section.tsx` 校验可恢复的密钥名称、所属用户 ID 与用户名。

@@ -805,6 +805,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
     <Dialog
       open={props.open}
       onOpenChange={props.onOpenChange}
+      forceRenderOverlay
       title={
         <>
           {t('Log Details')}

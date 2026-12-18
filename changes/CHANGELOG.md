@@ -50,7 +50,7 @@
 | 053 | 2026-10-15 | 新增或未定价模型默认开启补全及缓存读取价格，表达式草稿包含零值缓存读取，已有配置保留。 | `web/src/features/system-settings/models/model-pricing-core.ts`、`web/src/features/system-settings/models/model-pricing-sheet.tsx` |
 | 054 | 2026-07-01 | 模型广场及定价编辑器默认每页 100 条。 | `web/src/features/pricing/constants.ts`、`web/src/features/system-settings/models/model-ratio-visual-editor.tsx` |
 | 055 | 2026-12-05 | 分组供应商倍率按统一优先级计费，定价响应加密；超级管理员维护有序推荐，广场按可见范围展示并自动横滑。卡片描述使用 12px、保留换行并最多显示两行，溢出悬浮查看全文；卡片、详情及悬浮说明中的 HTTP/HTTPS 链接同色无下划线，可在新标签页打开。 | [详情](details/055-pricing-square.md) |
-| 056 | 2026-12-18 | 使用日志支持按密钥名称筛选和隐藏敏感信息。管理员可切换「全部」与「仅自己」。个人日志展示 Token 总量、单价和缓存命中率。只有超级管理员可在「全部」范围查看这三项指标或导出任一范围的日志。消费与错误日志标记客户端或协议不匹配，HTTP 请求体达到 3 MB 或 10 MB 时分级提示。点击异常标签时，超级管理员可在满足条件时预览并确认发送通知，其他角色只看到警告提示。两项均不匹配时合并提示，按模型推荐客户端、协议和接口。另支持模型映射展示控制、HTTP 与 Responses WebSocket 请求内容留存、异常时段及 SMTP 审计。 | [详情](details/056-usage-logs-user-column.md) |
+| 056 | 2026-12-18 | 使用日志支持按密钥名称筛选和隐藏敏感信息。在「用户统计」中点击「日志详情」弹框外部，仅关闭详情。管理员可切换「全部」与「仅自己」。个人日志展示 Token 总量、单价和缓存命中率。只有超级管理员可在「全部」范围查看这三项指标或导出任一范围的日志。消费与错误日志标记客户端或协议不匹配，HTTP 请求体达到 3 MB 或 10 MB 时分级提示。点击异常标签时，超级管理员可在满足条件时预览并确认发送通知，其他角色只看到警告提示。两项均不匹配时合并提示，按模型推荐客户端、协议和接口。另支持模型映射展示控制、HTTP 与 Responses WebSocket 请求内容留存、异常时段及 SMTP 审计。 | [详情](details/056-usage-logs-user-column.md) |
 | 057 | 2026-10-06 | 看板与 Flow 共用日期/粒度筛选，默认当天；管理员用户消耗分析及四类 Token 聚合统一。 | [详情](details/057-dashboard-filters.md) |
 | 058 | 2026-12-11 | 在线生图按型号配置生成/参考图编辑，新增 Gemini Nano Banana 3 同步接入、尺寸预设及图片响应兼容；共用数量控件，Gemini 每批最多 8 次请求，尺寸参数需原生 Gemini 渠道保留。支持适用型号的流式与 GIF/SVG、即时结果及排队保存，审计与历史共用开关；预览支持真实缩放、100% 查看及拖动。 | [详情](details/058-online-image-generation.md) |
 | 059 | 2026-07-04 | 排行榜 Token 数字仅超级管理员可见，热门模型悬浮列表显示连续排名。 | [详情](details/059-rankings-token-visibility.md) |
