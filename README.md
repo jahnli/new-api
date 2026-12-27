@@ -259,6 +259,8 @@ bun run dev -- --port 5173
 
 Open [http://localhost:5173](http://localhost:5173); the development server proxies API requests to the backend on port 3000. For a containerized development backend, see [docker-compose.dev.yml](./docker-compose.dev.yml) and the `make dev` target in [makefile](./makefile).
 
+On desktop, changing the theme mode or interface language sends a wave outward from the selected control. The console uses `@semi-intl/avatar/shockwave-halo` and its stylesheet across these controls and saves the preferences itself. Refraction is enabled only when the app root fits the viewport and the document does not scroll. Mobile devices switch immediately, and users who prefer reduced motion see a stationary fade.
+
 | Location | Responsibility |
 | --- | --- |
 | `router/`, `middleware/`, `controller/` | HTTP routes, access checks, and API handlers |

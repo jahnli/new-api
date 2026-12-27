@@ -16,8 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useHaloSwitch } from '@semi-intl/avatar/shockwave-halo'
 import { Moon, Sun } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -33,6 +34,8 @@ import { useTheme } from '@/context/theme-provider'
 export function ThemeSwitch() {
   const { t } = useTranslation()
   const { theme, setTheme } = useTheme()
+  const trigger = useRef<HTMLButtonElement>(null)
+  const changeTheme = useHaloSwitch(theme, setTheme)
 
   /* Update theme-color meta tag
    * when theme is updated */
@@ -45,6 +48,7 @@ export function ThemeSwitch() {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger
+        ref={trigger}
         render={<Button variant='ghost' size='icon' className='h-9 w-9' />}
       >
         <Sun className='size-[1.2rem] scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90' />
@@ -52,7 +56,10 @@ export function ThemeSwitch() {
         <span className='sr-only'>{t('Toggle theme')}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end'>
-        <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
+        <DropdownMenuRadioGroup
+          value={theme}
+          onValueChange={(next) => changeTheme(next, trigger.current)}
+        >
           <DropdownMenuRadioItem value='light' closeOnClick>
             {t('Light')}
           </DropdownMenuRadioItem>

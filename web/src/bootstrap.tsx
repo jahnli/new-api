@@ -21,6 +21,7 @@ import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import ReactDOM from 'react-dom/client'
 
+import { AppHalo } from '@/components/app-halo'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { installBuildMetadata } from '@/lib/build-metadata'
 import { applyFaviconToDom } from '@/lib/dom-utils'
@@ -110,7 +111,9 @@ if (!rootElement.innerHTML) {
           <FontProvider>
             <DirectionProvider>
               <TooltipProvider>
-                <RouterProvider router={router} />
+                <AppHalo frame={rootElement}>
+                  <RouterProvider router={router} />
+                </AppHalo>
               </TooltipProvider>
             </DirectionProvider>
           </FontProvider>

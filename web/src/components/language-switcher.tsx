@@ -16,8 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useHaloSwitch } from '@semi-intl/avatar/shockwave-halo'
 import { Languages, Check } from 'lucide-react'
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -39,6 +40,7 @@ export function LanguageSwitcher() {
   const { i18n, t } = useTranslation()
   const user = useAuthStore((s) => s.auth.user)
   const currentLanguage = normalizeInterfaceLanguage(i18n.language)
+  const trigger = useRef<HTMLButtonElement>(null)
   const handleChangeLanguage = useCallback(
     async (code: string) => {
       await i18n.changeLanguage(code)
@@ -52,10 +54,12 @@ export function LanguageSwitcher() {
     },
     [i18n, user]
   )
+  const changeLanguage = useHaloSwitch(currentLanguage, handleChangeLanguage)
 
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger
+        ref={trigger}
         render={<Button variant='ghost' size='icon' className='h-9 w-9' />}
       >
         <Languages className='size-[1.2rem]' />
@@ -65,7 +69,7 @@ export function LanguageSwitcher() {
         {INTERFACE_LANGUAGE_OPTIONS.map((lang) => (
           <DropdownMenuItem
             key={lang.code}
-            onClick={() => handleChangeLanguage(lang.code)}
+            onClick={() => changeLanguage(lang.code, trigger.current)}
           >
             {lang.label}
             <Check

@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useHaloSwitch } from '@semi-intl/avatar/shockwave-halo'
 import { Monitor, Sun, MoonStar } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
@@ -27,6 +28,7 @@ import { cn } from '@/lib/utils'
 export function ThemeQuickSwitcher() {
   const { t } = useTranslation()
   const { theme, setTheme } = useTheme()
+  const changeTheme = useHaloSwitch(theme, setTheme)
 
   return (
     <div className='px-2 pt-1.5 pb-1'>
@@ -48,7 +50,7 @@ export function ThemeQuickSwitcher() {
             role='radio'
             aria-label={t('System')}
             aria-checked={theme === 'system'}
-            onClick={() => setTheme('system')}
+            onClick={(event) => changeTheme('system', event.currentTarget)}
             className={cn(
               'relative size-7',
               theme === 'system' && 'text-accent-foreground'
@@ -75,7 +77,7 @@ export function ThemeQuickSwitcher() {
             role='radio'
             aria-label={t('Light')}
             aria-checked={theme === 'light'}
-            onClick={() => setTheme('light')}
+            onClick={(event) => changeTheme('light', event.currentTarget)}
             className={cn(
               'relative size-7',
               theme === 'light' && 'text-accent-foreground'
@@ -102,7 +104,7 @@ export function ThemeQuickSwitcher() {
             role='radio'
             aria-label={t('Dark')}
             aria-checked={theme === 'dark'}
-            onClick={() => setTheme('dark')}
+            onClick={(event) => changeTheme('dark', event.currentTarget)}
             className={cn(
               'relative size-7',
               theme === 'dark' && 'text-accent-foreground'

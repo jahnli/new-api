@@ -18,8 +18,9 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { Radio as RadioPrimitive } from '@base-ui/react/radio'
 import { RadioGroup as Radio } from '@base-ui/react/radio-group'
+import { useHaloSwitch } from '@semi-intl/avatar/shockwave-halo'
 import { CircleCheck, Palette, RotateCcw } from 'lucide-react'
-import type { SVGProps } from 'react'
+import { useRef, type MouseEventHandler, type SVGProps } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { IconDir } from '@/assets/custom/icon-dir'
@@ -71,7 +72,7 @@ export function ConfigDrawer() {
   const { t } = useTranslation()
   const { setOpen } = useSidebar()
   const { resetDir } = useDirection()
-  const { resetTheme } = useTheme()
+  const { theme, defaultTheme, resetTheme } = useTheme()
   const { resetLayout } = useLayout()
   const { resetCustomization } = useThemeCustomization()
 
@@ -82,6 +83,7 @@ export function ConfigDrawer() {
     resetLayout()
     resetCustomization()
   }
+  const resetWithHalo = useHaloSwitch(theme, handleReset)
 
   return (
     <Sheet>
@@ -119,7 +121,10 @@ export function ConfigDrawer() {
         <SheetFooter className={sideDrawerFooterClassName('grid-cols-1')}>
           <Button
             variant='destructive'
-            onClick={handleReset}
+            onClick={(event) => {
+              if (theme === defaultTheme) return handleReset()
+              resetWithHalo(defaultTheme, event.currentTarget)
+            }}
             aria-label={t('Reset all settings to default values')}
           >
             {t('Reset')}
@@ -133,7 +138,7 @@ export function ConfigDrawer() {
 function SectionTitle(props: {
   title: string
   showReset?: boolean
-  onReset?: () => void
+  onReset?: MouseEventHandler<HTMLButtonElement>
   className?: string
 }) {
   return (
@@ -170,6 +175,7 @@ function RadioGroupItem(props: {
   const isTheme = props.isTheme ?? false
   return (
     <Item
+      data-theme-mode={isTheme ? props.item.value : undefined}
       value={props.item.value}
       className={cn('group outline-none', 'transition duration-200 ease-in')}
       aria-label={`Select ${props.item.label.toLowerCase()}`}
@@ -215,16 +221,26 @@ function RadioGroupItem(props: {
 function ThemeConfig() {
   const { t } = useTranslation()
   const { defaultTheme, theme, setTheme } = useTheme()
+  const changeTheme = useHaloSwitch(theme, setTheme)
+  // Base UI sends changes through a hidden input. Anchor the halo to the visible option.
+  const options = useRef<HTMLDivElement>(null)
   return (
     <div>
       <SectionTitle
         title={t('Theme')}
         showReset={theme !== defaultTheme}
-        onReset={() => setTheme(defaultTheme)}
+        onReset={(event) => changeTheme(defaultTheme, event.currentTarget)}
       />
       <Radio
+        ref={options}
         value={theme}
-        onValueChange={setTheme}
+        onValueChange={(next) =>
+          changeTheme(
+            next,
+            options.current?.querySelector(`[data-theme-mode="${next}"]`) ??
+              null
+          )
+        }
         className='grid w-full max-w-md grid-cols-3 gap-4'
         aria-label={t('Select theme preference')}
         aria-describedby='theme-description'

@@ -16,8 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useHaloSwitch } from '@semi-intl/avatar/shockwave-halo'
 import { Languages, Loader2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -51,22 +52,21 @@ export function LanguagePreferencesCard(props: LanguagePreferencesCardProps) {
   }, [props.profile?.setting, i18n.language])
 
   const [currentLanguage, setCurrentLanguage] = useState(savedLanguage)
+  const [lastSaved, setLastSaved] = useState(savedLanguage)
+  const trigger = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
+  // Keep the optimistic selection until the profile reports a different preference.
+  if (lastSaved !== savedLanguage) {
+    setLastSaved(savedLanguage)
     setCurrentLanguage(savedLanguage)
-  }, [savedLanguage])
+  }
 
-  const handleLanguageChange = async (language: string | null) => {
-    if (!language) return
-    const nextLanguage = normalizeInterfaceLanguage(language)
-    if (nextLanguage === currentLanguage) return
-
+  const saveLanguage = async (nextLanguage: string) => {
     const previousLanguage = currentLanguage
     setCurrentLanguage(nextLanguage)
     setSaving(true)
-    await i18n.changeLanguage(nextLanguage)
-
     try {
+      await i18n.changeLanguage(nextLanguage)
       const response = await updateUserLanguage(nextLanguage)
       if (!response.success) {
         throw createServerError(response, t('Failed to update settings'))
@@ -96,6 +96,7 @@ export function LanguagePreferencesCard(props: LanguagePreferencesCardProps) {
       setSaving(false)
     }
   }
+  const changeLanguage = useHaloSwitch(currentLanguage, saveLanguage)
 
   return (
     <TitledCard
@@ -116,12 +117,19 @@ export function LanguagePreferencesCard(props: LanguagePreferencesCardProps) {
         </div>
         <div className='flex items-center gap-2 sm:min-w-48'>
           <Combobox
+            ref={trigger}
             options={INTERFACE_LANGUAGE_OPTIONS.map((language) => ({
               value: language.code,
               label: language.label,
             }))}
             value={currentLanguage}
-            onValueChange={handleLanguageChange}
+            onValueChange={(language) => {
+              if (!language) return
+              changeLanguage(
+                normalizeInterfaceLanguage(language),
+                trigger.current
+              )
+            }}
             disabled={saving}
             className='w-full sm:w-48'
             placeholder={t('Select language')}

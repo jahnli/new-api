@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useHaloSwitch } from '@semi-intl/avatar/shockwave-halo'
 import { useNavigate } from '@tanstack/react-router'
 import { ArrowRight, ChevronRight, Laptop, Moon, Sun } from 'lucide-react'
 import React from 'react'
@@ -40,7 +41,11 @@ import { ScrollArea } from './ui/scroll-area'
 export function CommandMenu() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { setTheme } = useTheme()
+  const { theme, setTheme } = useTheme()
+  const changeTheme = useHaloSwitch(theme, setTheme)
+  const lightItem = React.useRef<HTMLDivElement>(null)
+  const darkItem = React.useRef<HTMLDivElement>(null)
+  const systemItem = React.useRef<HTMLDivElement>(null)
   const { open, setOpen } = useSearch()
   // Offer the same pages as the sidebar, so search never lists pages the
   // user's role or the sidebar settings hide.
@@ -100,15 +105,28 @@ export function CommandMenu() {
             ))}
             <CommandSeparator />
             <CommandGroup heading={t('Theme')}>
-              <CommandItem onSelect={() => runCommand(() => setTheme('light'))}>
+              <CommandItem
+                ref={lightItem}
+                onSelect={() =>
+                  runCommand(() => changeTheme('light', lightItem.current))
+                }
+              >
                 <Sun /> <span>{t('Light')}</span>
               </CommandItem>
-              <CommandItem onSelect={() => runCommand(() => setTheme('dark'))}>
+              <CommandItem
+                ref={darkItem}
+                onSelect={() =>
+                  runCommand(() => changeTheme('dark', darkItem.current))
+                }
+              >
                 <Moon className='scale-90' />
                 <span>{t('Dark')}</span>
               </CommandItem>
               <CommandItem
-                onSelect={() => runCommand(() => setTheme('system'))}
+                ref={systemItem}
+                onSelect={() =>
+                  runCommand(() => changeTheme('system', systemItem.current))
+                }
               >
                 <Laptop />
                 <span>{t('System')}</span>
