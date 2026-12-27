@@ -137,34 +137,10 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (AIGatewayError *
 		requestBody = body
 	}
 
-	statusCodeMappingStr := c.GetString("status_code_mapping")
-	var httpResp *http.Response
-	resp, err := adaptor.DoRequest(c, info, requestBody)
-	if err != nil {
-		return types.NewOpenAIError(err, types.ErrorCodeDoRequestFailed, http.StatusInternalServerError)
+	usage, apiErr := doTextRequest(c, info, adaptor, requestBody)
+	if apiErr != nil {
+		return apiErr
 	}
-
-	if resp != nil {
-		httpResp = resp.(*http.Response)
-		info.IsStream = info.IsStream || strings.HasPrefix(httpResp.Header.Get("Content-Type"), "text/event-stream")
-		if httpResp.StatusCode != http.StatusOK {
-			AIGatewayError = service.RelayErrorHandler(c.Request.Context(), httpResp, false)
-			// reset status code 重置状态码
-			service.ResetStatusCode(AIGatewayError, statusCodeMappingStr)
-			return AIGatewayError
-		}
-	}
-
-	usage, AIGatewayError := adaptor.DoResponse(c, httpResp, info)
-	if AIGatewayError == nil {
-		AIGatewayError = WaiveEmptyStreamFailure(c, info)
-	}
-	if AIGatewayError != nil {
-		// reset status code 重置状态码
-		service.ResetStatusCode(AIGatewayError, statusCodeMappingStr)
-		return AIGatewayError
-	}
-
-	service.PostTextConsumeQuota(c, info, usage.(*dto.Usage), nil)
+	service.PostTextConsumeQuota(c, info, usage, nil)
 	return nil
 }

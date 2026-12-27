@@ -5,6 +5,7 @@ services:
     image: jahnli/ai-gateway:latest
     container_name: ai-gateway
     restart: always
+    stop_grace_period: 3m
     command: --log-dir /app/logs
     ports:
       - "0.0.0.0:3002:3002"

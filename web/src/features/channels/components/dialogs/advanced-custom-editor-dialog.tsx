@@ -75,6 +75,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { modelRegexPattern } from '@/lib/model-rule'
 import { cn } from '@/lib/utils'
 
 import {
@@ -95,9 +96,7 @@ import {
   getAdvancedCustomConverterDefaults,
   getAdvancedCustomConverterOptions,
   getAdvancedCustomIncomingPathLabel,
-  getAdvancedCustomModelRuleKind,
   getAdvancedCustomManagementRoute,
-  getAdvancedCustomRegexModelPattern,
   getAdvancedCustomTemplateConfig,
   getAdvancedCustomUpstreamPathPlaceholder,
   getDefaultAdvancedCustomIncomingPath,
@@ -1489,21 +1488,17 @@ function RouteEditor({
                   <Badge variant='outline'>{t('Fallback')}</Badge>
                 ) : (
                   parsedRouteModels.map((model) => {
-                    const ruleKind = getAdvancedCustomModelRuleKind(model)
-                    const displayModel =
-                      ruleKind === 'regex'
-                        ? getAdvancedCustomRegexModelPattern(model) || model
-                        : model
+                    const pattern = modelRegexPattern(model)
                     return (
                       <Badge
                         key={model}
-                        variant={ruleKind === 'regex' ? 'outline' : 'secondary'}
+                        variant={pattern !== null ? 'outline' : 'secondary'}
                         className='max-w-full gap-1.5 font-mono'
                       >
                         <span className='font-sans text-[10px] font-semibold tracking-normal uppercase'>
-                          {t(ruleKind === 'regex' ? 'Regex' : 'Exact')}
+                          {t(pattern !== null ? 'Regex' : 'Exact')}
                         </span>
-                        <span className='truncate'>{displayModel}</span>
+                        <span className='truncate'>{pattern || model}</span>
                       </Badge>
                     )
                   })

@@ -219,14 +219,21 @@ func TaskErrorWrapper(err error, code string, statusCode int, upstreamURLs ...st
 }
 
 // TaskErrorFromAPIError 将 PreConsumeBilling 返回的 AIGatewayError 转换为 TaskError。
-func TaskErrorFromAPIError(apiError *types.AIGatewayError) *taskdto.TaskError {
-	if apiError == nil {
+// 保留原始 AIGatewayError（含错误码、skipRetry 与 recordErrorLog 语义），
+// 并在错误来源为本机时标记 LocalError，避免被任务重试和渠道错误处理误判为上游失败。
+func TaskErrorFromAPIError(apiErr *types.AIGatewayError) *taskdto.TaskError {
+	if apiErr == nil {
 		return nil
 	}
+	cause := apiErr.Err
+	if cause == nil {
+		cause = errors.New(apiErr.Error())
+	}
 	return &taskdto.TaskError{
-		Code:       string(apiError.GetErrorCode()),
-		Message:    common.PublicError(apiError.Err).Error(),
-		StatusCode: apiError.StatusCode,
-		Error:      apiError.Err,
+		Code:       string(apiErr.GetErrorCode()),
+		Message:    common.PublicError(cause).Error(),
+		StatusCode: apiErr.StatusCode,
+		LocalError: RelayErrorSource(apiErr) == "local",
+		Error:      apiErr,
 	}
 }

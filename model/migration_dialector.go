@@ -22,6 +22,14 @@ func (d mysqlMigrationDialector) Migrator(db *gorm.DB) gorm.Migrator {
 type mysqlSchemaMigrator struct{ mysql.Migrator }
 
 func (m mysqlSchemaMigrator) MigrateColumn(value any, field *schema.Field, column gorm.ColumnType) error {
+	// The MySQL user migration omits TEXT defaults for older servers. Keep
+	// existing expression defaults on servers that support them.
+	if _, ok := value.(*mysqlUserSchema); ok && strings.EqualFold(column.DatabaseTypeName(), "text") {
+		switch field.DBName {
+		case "overview_dept_ids", "cost_center", "departments", "description":
+			column = columnWithoutDefault{column}
+		}
+	}
 	if !field.HasDefaultValue || !strings.EqualFold(column.DatabaseTypeName(), "decimal") {
 		return m.Migrator.MigrateColumn(value, field, column)
 	}

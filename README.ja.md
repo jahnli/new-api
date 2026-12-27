@@ -219,6 +219,8 @@ docker compose logs -f ai-gateway
 
 [リリース一覧](https://github.com/QuantumNous/new-api/releases)からイメージのバージョンを固定し、更新内容を読んでバックアップしてからアップグレードしてください。`latest` は公開ビルドに応じて変わります。既存環境の移行と互換性は、利用中のバージョンに応じて確認してください。
 
+**既存の Compose 環境**では、手元の `docker-compose.yml` の `ai-gateway` サービスに `stop_grace_period: 3m` を追加してください。新しいイメージを取得しても、このファイルは更新されません。初回のアップグレード時は `docker compose up -d --timeout 180 ai-gateway` を実行してください。旧コンテナにも最大 3 分間の猶予ができ、処理中のリクエストを完了し、保留中の一括更新をデータベースに書き込めます。
+
 <a id="development"></a>
 
 ## 開発と拡張

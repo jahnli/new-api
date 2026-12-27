@@ -17,8 +17,8 @@ type FundingSource interface {
 	Source() string
 	// PreConsume 从该资金来源预扣 amount 额度
 	PreConsume(amount int) error
-	// Settle 根据差额调整资金来源（正数补扣，负数退还）
-	Settle(delta int) error
+	// Settle 在同一事务内调整资金来源和令牌（正数补扣，负数退还）
+	Settle(delta int, token *model.SettlementToken) error
 	// Refund 退还所有预扣费
 	Refund() error
 }
@@ -55,14 +55,8 @@ func (w *WalletFunding) PreConsume(amount int) error {
 	return nil
 }
 
-func (w *WalletFunding) Settle(delta int) error {
-	if delta == 0 {
-		return nil
-	}
-	if delta > 0 {
-		return model.DecreaseUserQuota(w.userId, delta, false)
-	}
-	return model.IncreaseUserQuota(w.userId, -delta, false)
+func (w *WalletFunding) Settle(delta int, token *model.SettlementToken) error {
+	return model.SettleWalletQuota(w.userId, delta, token)
 }
 
 func (w *WalletFunding) Refund() error {
@@ -114,12 +108,12 @@ func (s *SubscriptionFunding) PreConsume(_ int) error {
 	return nil
 }
 
-func (s *SubscriptionFunding) Settle(delta int) error {
-	return s.updateCharge(s.charge.AccountedQuota+int64(delta), "settled")
+func (s *SubscriptionFunding) Settle(delta int, token *model.SettlementToken) error {
+	return s.updateCharge(s.charge.AccountedQuota+int64(delta), "settled", token)
 }
 
-func (s *SubscriptionFunding) updateCharge(target int64, phase string) error {
-	ctx, err := model.UpdateSubscriptionCharge(s.requestId, s.userId, target, s.charge.Revision+1, phase)
+func (s *SubscriptionFunding) updateCharge(target int64, phase string, token *model.SettlementToken) error {
+	ctx, err := model.UpdateSubscriptionChargeWithToken(s.requestId, s.userId, target, s.charge.Revision+1, phase, token)
 	if err == nil || ctx.Phase == "settlement_pending" {
 		s.charge = ctx
 	}
@@ -133,7 +127,7 @@ func (s *SubscriptionFunding) Refund() error {
 	if s.charge.Phase != "reserved" {
 		return model.ErrSubscriptionChargeConflict
 	}
-	return refundWithRetry(func() error { return s.updateCharge(0, "refunded") })
+	return refundWithRetry(func() error { return s.updateCharge(0, "refunded", nil) })
 }
 
 // refundWithRetry 尝试多次执行退款操作以提高成功率，只能用于基于事务的退款函数！！！！！！

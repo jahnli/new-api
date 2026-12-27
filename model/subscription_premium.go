@@ -25,11 +25,15 @@ var (
 
 // subscriptionTransaction retries only transactions whose database writes were rolled back.
 func subscriptionTransaction(fn func(*gorm.DB) error) error {
+	return retrySubscriptionTransaction(func() error { return DB.Transaction(fn) })
+}
+
+func retrySubscriptionTransaction(run func() error) error {
 	var err error
 	for attempt := range 3 {
-		err = DB.Transaction(fn)
-		if err == nil {
-			return nil
+		err = run()
+		if err == nil || errors.Is(err, ErrSettlementCommitUnknown) {
+			return err
 		}
 		message := strings.ToLower(err.Error())
 		if !strings.Contains(message, "database is locked") && !strings.Contains(message, "database table is locked") && !strings.Contains(message, "deadlock") && !strings.Contains(message, "serialization failure") {
@@ -248,82 +252,91 @@ func (r *SubscriptionPreConsumeRecord) setChargeContext(ctx SubscriptionChargeCo
 // UpdateSubscriptionCharge uses a durable revision and target amount, never a replayable delta.
 // A closed period keeps its final request accounting but cannot affect the current balance.
 func UpdateSubscriptionCharge(requestID string, userID int, target, revision int64, phase string) (SubscriptionChargeContext, error) {
+	return UpdateSubscriptionChargeWithToken(requestID, userID, target, revision, phase, nil)
+}
+
+// UpdateSubscriptionChargeWithToken pairs final settlement with the token.
+// Reservations and refunds manage their own token changes.
+func UpdateSubscriptionChargeWithToken(requestID string, userID int, target, revision int64, phase string, token *SettlementToken) (SubscriptionChargeContext, error) {
 	var result SubscriptionChargeContext
 	if requestID == "" || userID <= 0 || target < 0 || target > math.MaxInt32 || revision < 2 || (phase != "reserved" && phase != "settled" && phase != "refunded") {
 		return result, errors.New("invalid subscription charge update")
 	}
+	if token != nil && phase != "settled" {
+		return result, errors.New("subscription token adjustment requires settlement")
+	}
 	var deferredError error
-	err := subscriptionTransaction(func(tx *gorm.DB) error {
+	apply := func(tx *gorm.DB) (int64, error) {
 		result = SubscriptionChargeContext{}
 		deferredError = nil
 		var user User
 		if err := lockForUpdate(tx).Select("id", "subscription_premium_percent").First(&user, userID).Error; err != nil {
-			return err
+			return 0, err
 		}
 		var record SubscriptionPreConsumeRecord
 		if err := tx.Where("request_id = ? AND user_id = ?", requestID, userID).First(&record).Error; err != nil {
-			return err
+			return 0, err
 		}
 		var sub UserSubscription
 		if err := lockForUpdate(tx).First(&sub, record.UserSubscriptionId).Error; err != nil {
-			return err
+			return 0, err
 		}
 		if err := lockForUpdate(tx).First(&record, record.Id).Error; err != nil {
-			return err
+			return 0, err
 		}
 		if record.UserSubscriptionId != sub.Id || sub.UserId != userID {
-			return ErrSubscriptionChargeConflict
+			return 0, ErrSubscriptionChargeConflict
 		}
 		ctx, err := record.ChargeContext()
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if ctx.SchemaVersion == 0 {
-			return errors.New("legacy subscription charge requires reconciliation")
+			return 0, errors.New("legacy subscription charge requires reconciliation")
 		}
 		if ctx.Revision == math.MaxInt64 {
-			return ErrSubscriptionChargeConflict
+			return 0, ErrSubscriptionChargeConflict
 		}
 		result = ctx
 		if ctx.Revision == revision && ctx.AccountedQuota == target && ctx.Phase == phase {
-			return nil
+			return 0, nil
 		}
 		if ctx.Revision+1 != revision || ctx.Phase == "refunded" || phase == "reserved" && ctx.Phase != "reserved" || phase == "refunded" && target != 0 {
-			return ErrSubscriptionChargeConflict
+			return 0, ErrSubscriptionChargeConflict
 		}
 		if ctx.PendingTarget != nil && (phase != "settled" || *ctx.PendingTarget != target) {
-			return ErrSubscriptionChargeConflict
+			return 0, ErrSubscriptionChargeConflict
 		}
 		delta := target - ctx.AccountedQuota
 		if ctx.ResetVersion == sub.QuotaResetVersion {
 			if phase == "reserved" && (sub.Status != "active" || sub.EndTime <= GetDBTimestamp()) {
-				return ErrNoActiveSubscription
+				return 0, ErrNoActiveSubscription
 			}
 			if delta > 0 && (sub.AmountUsed > math.MaxInt64-delta || ctx.IsPremium && sub.PremiumAmountUsed > math.MaxInt64-delta) {
-				return errors.New("subscription quota overflow")
+				return 0, errors.New("subscription quota overflow")
 			}
 			if delta < 0 && (sub.AmountUsed < -delta || ctx.IsPremium && sub.PremiumAmountUsed < -delta) {
-				return errors.New("subscription refund exceeds accounted quota")
+				return 0, errors.New("subscription refund exceeds accounted quota")
 			}
 			if delta > 0 && sub.AmountTotal > 0 && sub.AmountUsed+delta > sub.AmountTotal {
 				if phase != "settled" {
-					return ErrSubscriptionQuota
+					return 0, ErrSubscriptionQuota
 				}
 				ctx.PendingTarget = &target
 				ctx.Phase = "settlement_pending"
 				if err := record.setChargeContext(ctx); err != nil {
-					return err
+					return 0, err
 				}
 				if err := tx.Model(&record).Updates(map[string]any{"billing_context": record.BillingContext, "status": record.Status}).Error; err != nil {
-					return err
+					return 0, err
 				}
 				deferredError = ErrSubscriptionQuota
 				result = ctx
-				return nil
+				return 0, nil
 			}
 			if phase == "reserved" && delta > 0 && ctx.IsPremium {
 				if ctx.LimitEnabled && sub.PremiumAmountUsed+delta > subscriptionPremiumLimit(sub.AmountTotal, ctx.EffectivePercent) {
-					return ErrSubscriptionPremiumQuota
+					return 0, ErrSubscriptionPremiumQuota
 				}
 			}
 			premium := sub.PremiumAmountUsed
@@ -334,25 +347,34 @@ func UpdateSubscriptionCharge(requestID string, userID int, target, revision int
 			res := tx.Model(&sub).Where("amount_used = ? AND premium_amount_used = ? AND quota_reset_version = ?", sub.AmountUsed, sub.PremiumAmountUsed, sub.QuotaResetVersion).
 				Updates(map[string]any{"amount_used": sub.AmountUsed + delta, "premium_amount_used": premium})
 			if res.Error != nil {
-				return res.Error
+				return 0, res.Error
 			}
 			if delta != 0 && res.RowsAffected != 1 {
-				return ErrSubscriptionChargeConflict
+				return 0, ErrSubscriptionChargeConflict
 			}
 		} else if phase == "reserved" {
-			return ErrSubscriptionChargeConflict
+			return 0, ErrSubscriptionChargeConflict
 		}
 		ctx.AccountedQuota, ctx.Revision, ctx.Phase, ctx.PendingTarget = target, revision, phase, nil
 		if err := record.setChargeContext(ctx); err != nil {
-			return err
+			return 0, err
 		}
 		if err := tx.Model(&record).Updates(map[string]any{"billing_context": record.BillingContext, "status": record.Status}).Error; err != nil {
-			return err
+			return 0, err
 		}
 		result = ctx
 		result.Applied = true
-		return nil
-	})
+		return delta, nil
+	}
+	var err error
+	if phase == "settled" {
+		err = settleQuota(0, token, 0, apply)
+	} else {
+		err = subscriptionTransaction(func(tx *gorm.DB) error {
+			_, err := apply(tx)
+			return err
+		})
+	}
 	if err != nil {
 		return SubscriptionChargeContext{}, err
 	}

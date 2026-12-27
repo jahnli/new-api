@@ -349,6 +349,19 @@ func is64BitIntegerType(dbType common.DatabaseType, dataType string) bool {
 	}
 }
 
+// MySQL rejects literal defaults on TEXT columns in strict mode. Override only
+// the migration fields so User keeps its create defaults and other dialects
+// retain their existing schema.
+type mysqlUserSchema struct {
+	User
+	OverviewDeptIDs []string `gorm:"type:text;serializer:json;column:overview_dept_ids"`
+	CostCenter      string   `gorm:"type:text;column:cost_center"`
+	Departments     string   `gorm:"type:text;column:departments"`
+	Description     string   `gorm:"type:text;column:description"`
+}
+
+func (mysqlUserSchema) TableName() string { return "users" }
+
 func migrateDB() error {
 	var timing common.StartupTimer
 	defer timing.End()
@@ -387,10 +400,14 @@ func migrateDB() error {
 	}
 
 	timing.Start("主数据库表结构自动迁移")
+	var userSchema any = &User{}
+	if common.UsingMainDatabase(common.DatabaseTypeMySQL) {
+		userSchema = &mysqlUserSchema{}
+	}
 	err := DB.AutoMigrate(
 		&Channel{},
 		&Token{},
-		&User{},
+		userSchema,
 		&UserSession{},
 		&OIDCLogout{},
 		&AuthFlow{},

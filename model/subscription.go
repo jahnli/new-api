@@ -297,14 +297,25 @@ func (o *SubscriptionOrder) Update() error {
 }
 
 func GetSubscriptionOrderByTradeNo(tradeNo string) *SubscriptionOrder {
+	order, _ := FindSubscriptionOrderByTradeNo(tradeNo)
+	return order
+}
+
+// FindSubscriptionOrderByTradeNo returns (nil, nil) for a missing order and
+// preserves database errors so webhook callers can request redelivery.
+func FindSubscriptionOrderByTradeNo(tradeNo string) (*SubscriptionOrder, error) {
 	if tradeNo == "" {
-		return nil
+		return nil, nil
 	}
 	var order SubscriptionOrder
-	if err := DB.Where("trade_no = ?", tradeNo).First(&order).Error; err != nil {
-		return nil
+	err := DB.Where("trade_no = ?", tradeNo).First(&order).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
 	}
-	return &order
+	if err != nil {
+		return nil, err
+	}
+	return &order, nil
 }
 
 // User subscription instance
@@ -646,7 +657,10 @@ func CompleteSubscriptionOrder(tradeNo string, providerPayload string, expectedP
 	err := DB.Transaction(func(tx *gorm.DB) error {
 		var order SubscriptionOrder
 		if err := lockForUpdate(tx).Where(refCol+" = ?", tradeNo).First(&order).Error; err != nil {
-			return ErrSubscriptionOrderNotFound
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrSubscriptionOrderNotFound
+			}
+			return err
 		}
 		if expectedPaymentProvider != "" && order.PaymentProvider != expectedPaymentProvider {
 			return ErrPaymentMethodMismatch
@@ -1750,6 +1764,9 @@ func RefundSubscriptionPreConsume(requestId string) error {
 	if record.Status == "refunded" {
 		return nil
 	}
+	if record.UserSubscriptionId <= 0 || record.UserId <= 0 {
+		return ErrSubscriptionChargeConflict
+	}
 	if ctx.SchemaVersion == 0 {
 		return subscriptionTransaction(func(tx *gorm.DB) error {
 			var user User
@@ -1762,6 +1779,9 @@ func RefundSubscriptionPreConsume(requestId string) error {
 			}
 			if err := lockForUpdate(tx).First(&record, record.Id).Error; err != nil {
 				return err
+			}
+			if record.UserSubscriptionId != sub.Id || sub.UserId != user.Id || record.UserId != user.Id || record.BillingContext != "" {
+				return ErrSubscriptionChargeConflict
 			}
 			if record.Status == "refunded" {
 				return nil
@@ -1872,34 +1892,40 @@ func GetSubscriptionPlanInfoByUserSubscriptionId(userSubscriptionId int) (*Subsc
 
 // Update subscription used amount by delta (positive consume more, negative refund).
 func PostConsumeUserSubscriptionDelta(userSubscriptionId int, delta int64) error {
+	return PostConsumeSubscriptionQuota(userSubscriptionId, delta, nil)
+}
+
+// PostConsumeSubscriptionQuota keeps the strict allowance check used for
+// reservations and realtime usage, including when a token is charged.
+func PostConsumeSubscriptionQuota(userSubscriptionId int, delta int64, token *SettlementToken) error {
 	if userSubscriptionId <= 0 {
 		return errors.New("invalid userSubscriptionId")
 	}
 	if delta == 0 {
 		return nil
 	}
-	return DB.Transaction(func(tx *gorm.DB) error {
+	return settleQuota(0, token, 0, func(tx *gorm.DB) (int64, error) {
 		var sub UserSubscription
 		if err := lockForUpdate(tx).
 			Where("id = ?", userSubscriptionId).
 			First(&sub).Error; err != nil {
-			return err
+			return 0, err
 		}
 		if sub.QuotaResetVersion > 1 {
-			return errors.New("legacy subscription adjustment requires reconciliation after reset")
+			return 0, errors.New("legacy subscription adjustment requires reconciliation after reset")
 		}
 		if delta > 0 && sub.AmountUsed > math.MaxInt64-delta {
-			return errors.New("subscription quota overflow")
+			return 0, errors.New("subscription quota overflow")
 		}
 		if delta < 0 && (delta == math.MinInt64 || sub.AmountUsed < -delta) {
-			return errors.New("subscription refund exceeds accounted quota")
+			return 0, errors.New("subscription refund exceeds accounted quota")
 		}
 		newUsed := sub.AmountUsed + delta
 		if sub.AmountTotal > 0 && newUsed > sub.AmountTotal {
-			return fmt.Errorf("subscription used exceeds total, used=%d total=%d", newUsed, sub.AmountTotal)
+			return 0, fmt.Errorf("subscription used exceeds total, used=%d total=%d", newUsed, sub.AmountTotal)
 		}
 		sub.AmountUsed = newUsed
-		return tx.Save(&sub).Error
+		return delta, tx.Save(&sub).Error
 	})
 }
 
