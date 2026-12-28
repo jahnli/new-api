@@ -6,6 +6,7 @@ import { StaticRowActions } from '@/components/data-table/static/static-row-acti
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { DEMO_MODE_MASK } from '@/lib/demo-mode'
 import { cn } from '@/lib/utils'
 
 import {
@@ -34,6 +35,7 @@ type BuildModelRatioColumnsOptions = {
   /** Puts a pending deletion's saved price back into the draft. */
   onRestore: (name: string) => void
   onEdit: (model: ModelRow) => void
+  maskPrices?: boolean
   deleteDisabled?: boolean
   taskModelNames?: Set<string>
   /** Task model prices the gateway reports a plugin cannot charge, by model. */
@@ -46,6 +48,7 @@ export function buildModelRatioColumns({
   onRestore,
   onEdit,
   deleteDisabled,
+  maskPrices,
   taskModelNames,
   pricingIssues,
   t,
@@ -143,7 +146,7 @@ export function buildModelRatioColumns({
                 />
               ) : null}
             </div>
-            {changeKind === 'modified' ? (
+            {!maskPrices && changeKind === 'modified' ? (
               <PriceChangeSummary row={row.original} />
             ) : null}
             {issueText ? (
@@ -192,21 +195,25 @@ export function buildModelRatioColumns({
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('Price summary')} />
       ),
-      cell: ({ row }) => (
-        <div
-          className={cn(
-            'flex min-w-0 flex-col gap-1',
-            row.original.isDraftDeleted && 'line-through'
-          )}
-        >
-          <span className='truncate font-medium'>
-            {getPriceSummary(row.original, t)}
-          </span>
-          <span className='text-muted-foreground truncate text-xs'>
-            {getPriceDetail(row.original, t)}
-          </span>
-        </div>
-      ),
+      enableSorting: !maskPrices,
+      cell: ({ row }) =>
+        maskPrices ? (
+          DEMO_MODE_MASK
+        ) : (
+          <div
+            className={cn(
+              'flex min-w-0 flex-col gap-1',
+              row.original.isDraftDeleted && 'line-through'
+            )}
+          >
+            <span className='truncate font-medium'>
+              {getPriceSummary(row.original, t)}
+            </span>
+            <span className='text-muted-foreground truncate text-xs'>
+              {getPriceDetail(row.original, t)}
+            </span>
+          </div>
+        ),
       sortingFn: (rowA, rowB) =>
         getPriceSummary(rowA.original, t).localeCompare(
           getPriceSummary(rowB.original, t)

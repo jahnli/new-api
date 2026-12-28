@@ -111,6 +111,7 @@ import {
   parseChannelConnectionInfo,
   type ChannelConnectionInfo,
 } from '@/lib/channel-connection-info'
+import { DEMO_MODE_MASK } from '@/lib/demo-mode'
 import { handleServerError } from '@/lib/handle-server-error'
 import { resolveLocalizedText } from '@/lib/localized-text'
 import { ROLE } from '@/lib/roles'
@@ -444,7 +445,7 @@ export function ChannelMutateDrawer({
 }: ChannelMutateDrawerProps) {
   const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
-  const { setOpen } = useChannels()
+  const { setOpen, demoMode } = useChannels()
   const currentUser = useAuthStore((s) => s.auth.user)
   const canEditSensitive = hasPermission(
     currentUser,
@@ -502,6 +503,7 @@ export function ChannelMutateDrawer({
   } | null>(null)
 
   const isEditing = Boolean(currentRow)
+  const showConnectionValues = !isEditing || !demoMode
   const channelId = currentRow?.id ?? null
   const sensitiveLocked = isEditing && !canEditSensitive
   const [providerTarget, setProviderTarget] =
@@ -2749,21 +2751,23 @@ export function ChannelMutateDrawer({
   const basicSection = (
     <div className='scroll-mt-4'>
       <ChannelBasicSection>
-        <div className='grid gap-4'>
-          <FormField
-            control={form.control}
-            name='name'
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel required>{t('Name')}</FormLabel>
-                <FormControl>
+        <FormField
+          control={form.control}
+          name='name'
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel required>{t('Name')}</FormLabel>
+              <FormControl>
+                {showConnectionValues ? (
                   <Input placeholder={t(FIELD_PLACEHOLDERS.NAME)} {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
+                ) : (
+                  <Input value={DEMO_MODE_MASK} disabled />
+                )}
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
 
         {!isEditing && (
           <FormField
@@ -3760,6 +3764,9 @@ export function ChannelMutateDrawer({
     </div>
   )
 
+  const showVolcEngineUrl = showConnectionValues && currentType === 45
+  const showGeneralBaseUrl =
+    showConnectionValues && ![3, 8, 22, 36, 45].includes(currentType)
   const connectionSection = (
     <div className='scroll-mt-4'>
       <ChannelApiAccessSection>
@@ -3784,32 +3791,47 @@ export function ChannelMutateDrawer({
             disabled={sensitiveLocked}
             className='space-y-4 disabled:opacity-60'
           >
+            {!showConnectionValues && (
+              <FormField
+                control={form.control}
+                name='base_url'
+                render={() => (
+                  <FormItem>
+                    <FormLabel>{t('Base URL')}</FormLabel>
+                    <FormControl>
+                      <Input value={DEMO_MODE_MASK} disabled />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             {/* Azure (type 3) */}
+            {showConnectionValues && currentType === 3 && (
+              <FormField
+                control={form.control}
+                name='base_url'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel required>{t('AZURE_OPENAI_ENDPOINT')}</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder={t(
+                          'e.g., https://docs-test-001.openai.azure.com'
+                        )}
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      {t('Your Azure OpenAI endpoint URL')}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             {currentType === 3 && (
               <>
-                <FormField
-                  control={form.control}
-                  name='base_url'
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel required>
-                        {t('AZURE_OPENAI_ENDPOINT')}
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder={t(
-                            'e.g., https://docs-test-001.openai.azure.com'
-                          )}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormDescription>
-                        {t('Your Azure OpenAI endpoint URL')}
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
                 <FormField
                   control={form.control}
                   name='other'
@@ -3851,7 +3873,7 @@ export function ChannelMutateDrawer({
             )}
 
             {/* Custom (type 8) */}
-            {currentType === 8 && (
+            {showConnectionValues && currentType === 8 && (
               <FormField
                 control={form.control}
                 name='base_url'
@@ -4049,7 +4071,7 @@ export function ChannelMutateDrawer({
             )}
 
             {/* FastGPT (type 22) */}
-            {currentType === 22 && (
+            {showConnectionValues && currentType === 22 && (
               <FormField
                 control={form.control}
                 name='base_url'
@@ -4071,7 +4093,7 @@ export function ChannelMutateDrawer({
             )}
 
             {/* SunoAPI (type 36) */}
-            {currentType === 36 && (
+            {showConnectionValues && currentType === 36 && (
               <FormField
                 control={form.control}
                 name='base_url'
@@ -4310,7 +4332,7 @@ export function ChannelMutateDrawer({
             )}
 
             {/* VolcEngine (type 45) */}
-            {currentType === 45 && !doubaoApiEditUnlocked && (
+            {showVolcEngineUrl && !doubaoApiEditUnlocked && (
               <FormField
                 control={form.control}
                 name='base_url'
@@ -4368,7 +4390,7 @@ export function ChannelMutateDrawer({
             )}
 
             {/* VolcEngine (type 45) - Custom API URL (unlocked) */}
-            {currentType === 45 && doubaoApiEditUnlocked && (
+            {showVolcEngineUrl && doubaoApiEditUnlocked && (
               <FormField
                 control={form.control}
                 name='base_url'
@@ -4411,7 +4433,7 @@ export function ChannelMutateDrawer({
             )}
 
             {/* General base_url for other types */}
-            {![3, 8, 22, 36, 45].includes(currentType) && (
+            {showGeneralBaseUrl && (
               <FormField
                 control={form.control}
                 name='base_url'
@@ -4493,28 +4515,29 @@ export function ChannelMutateDrawer({
                         )}
                     </FormDescription>
                     <FormMessage />
-                    {(taskPluginBaseUrlTrust?.plainHttp ||
-                      taskPluginBaseUrlTrust?.privateHost) && (
-                      <Alert>
-                        <AlertCircle />
-                        <AlertDescription>
-                          {taskPluginBaseUrlTrust?.plainHttp &&
-                            t(
-                              'This base URL uses plain HTTP, so the channel key is sent unencrypted.'
-                            )}
-                          {taskPluginBaseUrlTrust?.plainHttp &&
-                            taskPluginBaseUrlTrust?.privateHost &&
-                            ' '}
-                          {taskPluginBaseUrlTrust?.privateHost &&
-                            t(
-                              'This base URL points at a private or local network host. Make sure it is an upstream you control.'
-                            )}
-                        </AlertDescription>
-                      </Alert>
-                    )}
                   </FormItem>
                 )}
               />
+            )}
+
+            {(taskPluginBaseUrlTrust?.plainHttp ||
+              taskPluginBaseUrlTrust?.privateHost) && (
+              <Alert>
+                <AlertCircle />
+                <AlertDescription>
+                  {taskPluginBaseUrlTrust?.plainHttp &&
+                    t(
+                      'This base URL uses plain HTTP, so the channel key is sent unencrypted.'
+                    )}
+                  {taskPluginBaseUrlTrust?.plainHttp &&
+                    taskPluginBaseUrlTrust?.privateHost &&
+                    ' '}
+                  {taskPluginBaseUrlTrust?.privateHost &&
+                    t(
+                      'This base URL points at a private or local network host. Make sure it is an upstream you control.'
+                    )}
+                </AlertDescription>
+              </Alert>
             )}
 
             {currentType === CHANNEL_TYPE_ADVANCED_CUSTOM && (

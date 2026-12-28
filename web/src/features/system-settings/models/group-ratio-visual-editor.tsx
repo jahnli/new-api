@@ -28,14 +28,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { Reorder } from 'motion/react'
-import {
-  useState,
-  useMemo,
-  useEffect,
-  useCallback,
-  memo,
-  type ReactNode,
-} from 'react'
+import { useState, useMemo, useCallback, memo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { AutoGroupOrderItem } from '@/components/auto-group-order-item'
@@ -92,9 +85,12 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getVendors } from '@/features/models/api'
 import { vendorsQueryKeys } from '@/features/models/lib/query-keys'
+import { useDemoMode } from '@/hooks/use-demo-mode'
 import { toIntlLocale } from '@/i18n/languages'
+import { DEMO_MODE_MASK } from '@/lib/demo-mode'
 import { formatNumber } from '@/lib/format'
 
+import { BillingInput } from '../components/billing-input'
 import { safeJsonParse } from '../utils/json-parser'
 import { GroupSpecialUsableRulesEditor } from './group-special-usable-editor'
 
@@ -514,23 +510,20 @@ function GroupPricingTable({
     buildGroupPricingRows(groupRatio, userUsableGroups, topupGroupRatio)
   )
 
-  useEffect(() => {
-    const incomingSignature = sourceGroupPricingSignature(
-      groupRatio,
-      userUsableGroups,
-      topupGroupRatio
-    )
-    setRows((currentRows) => {
-      if (groupPricingSignature(currentRows) === incomingSignature) {
-        return currentRows
-      }
-      return buildGroupPricingRows(
-        groupRatio,
-        userUsableGroups,
-        topupGroupRatio
+  const incomingSignature = sourceGroupPricingSignature(
+    groupRatio,
+    userUsableGroups,
+    topupGroupRatio
+  )
+  const [previousSignature, setPreviousSignature] = useState(incomingSignature)
+  if (incomingSignature !== previousSignature) {
+    setPreviousSignature(incomingSignature)
+    if (groupPricingSignature(rows) !== incomingSignature) {
+      setRows(
+        buildGroupPricingRows(groupRatio, userUsableGroups, topupGroupRatio)
       )
-    })
-  }, [groupRatio, userUsableGroups, topupGroupRatio])
+    }
+  }
 
   const emitRows = useCallback(
     (nextRows: GroupPricingRow[]) => {
@@ -695,7 +688,7 @@ function GroupPricingTable({
                 header: t('Ratio'),
                 className: 'w-28',
                 cell: (row) => (
-                  <Input
+                  <BillingInput
                     type='number'
                     min={0}
                     step={0.0001}
@@ -712,7 +705,7 @@ function GroupPricingTable({
                 header: t('Top-up ratio'),
                 className: 'w-28',
                 cell: (row) => (
-                  <Input
+                  <BillingInput
                     type='number'
                     min={0}
                     step={0.0001}
@@ -821,6 +814,7 @@ function GroupOverrideRules({
   onChange,
 }: GroupOverrideRulesProps) {
   const { t } = useTranslation()
+  const demoMode = useDemoMode()
   const [userGroupDialogOpen, setUserGroupDialogOpen] = useState(false)
   const [userGroupInput, setUserGroupInput] = useState<string | null>(null)
   const [overrideDialogOpen, setOverrideDialogOpen] = useState(false)
@@ -1054,6 +1048,7 @@ function GroupOverrideRules({
                                 id: 'ratio',
                                 header: t('Ratio'),
                                 cell: (override) => {
+                                  if (demoMode) return DEMO_MODE_MASK
                                   const baseRatio = baseRatioByName.get(
                                     override.targetGroup
                                   )
@@ -1148,15 +1143,17 @@ function GroupOverrideRules({
         </div>
       </Dialog>
 
-      <GroupOverrideDialog
-        open={overrideDialogOpen}
-        onOpenChange={setOverrideDialogOpen}
-        onSave={handleOverrideSave}
-        editData={overrideEditData}
-        userGroup={overrideUserGroup}
-        groupOptions={registryNames}
-        baseRatioByName={baseRatioByName}
-      />
+      {overrideDialogOpen && (
+        <GroupOverrideDialog
+          open
+          onOpenChange={setOverrideDialogOpen}
+          onSave={handleOverrideSave}
+          editData={overrideEditData}
+          userGroup={overrideUserGroup}
+          groupOptions={registryNames}
+          baseRatioByName={baseRatioByName}
+        />
+      )}
     </Card>
   )
 }
@@ -1181,19 +1178,11 @@ function GroupOverrideDialog({
   baseRatioByName,
 }: GroupOverrideDialogProps) {
   const { t } = useTranslation()
-  const [targetGroup, setTargetGroup] = useState<string | null>(null)
-  const [ratio, setRatio] = useState('')
-
-  useEffect(() => {
-    if (!open) {
-      setTargetGroup(null)
-      setRatio('')
-      return
-    }
-
-    setTargetGroup(editData?.targetGroup ?? null)
-    setRatio(editData ? String(editData.ratio) : '')
-  }, [editData, open])
+  const demoMode = useDemoMode()
+  const [targetGroup, setTargetGroup] = useState<string | null>(
+    editData?.targetGroup ?? null
+  )
+  const [ratio, setRatio] = useState(editData ? String(editData.ratio) : '')
 
   const baseRatio = targetGroup ? baseRatioByName.get(targetGroup) : undefined
 
@@ -1229,7 +1218,7 @@ function GroupOverrideDialog({
           <Button variant='outline' onClick={() => onOpenChange(false)}>
             {t('Cancel')}
           </Button>
-          <Button onClick={handleSave}>
+          <Button disabled={demoMode} onClick={handleSave}>
             {editData ? t('Update') : t('Add')}
           </Button>
         </>
@@ -1251,7 +1240,7 @@ function GroupOverrideDialog({
         </div>
         <div className='space-y-2'>
           <Label>{t('Ratio')}</Label>
-          <Input
+          <BillingInput
             value={ratio}
             onChange={(e) => {
               const val = e.target.value
@@ -1262,7 +1251,7 @@ function GroupOverrideDialog({
             placeholder={baseRatio === undefined ? '0.9' : String(baseRatio)}
           />
           <p className='text-muted-foreground text-xs'>
-            {baseRatio !== undefined
+            {!demoMode && baseRatio !== undefined
               ? t('(instead of {{ratio}})', { ratio: baseRatio })
               : t(
                   'Multiplier applied when {{userGroup}} uses {{targetGroup}}',
@@ -1295,6 +1284,7 @@ function VendorRatioRules({
   onChange,
 }: VendorRatioRulesProps) {
   const { t } = useTranslation()
+  const demoMode = useDemoMode()
   const [groupDialogOpen, setGroupDialogOpen] = useState(false)
   const [groupInput, setGroupInput] = useState<string | null>(null)
   const [ruleDialogOpen, setRuleDialogOpen] = useState(false)
@@ -1506,6 +1496,7 @@ function VendorRatioRules({
                                 id: 'ratio',
                                 header: t('Ratio'),
                                 cell: (rule) => {
+                                  if (demoMode) return DEMO_MODE_MASK
                                   const baseRatio = baseRatioByName.get(
                                     groupData.group
                                   )
@@ -1610,18 +1601,20 @@ function VendorRatioRules({
         </div>
       </Dialog>
 
-      <VendorRatioDialog
-        open={ruleDialogOpen}
-        onOpenChange={setRuleDialogOpen}
-        onSave={handleRuleSave}
-        editData={ruleEditData}
-        group={ruleGroup}
-        vendors={vendors.map((vendor) => ({
-          key: String(vendor.id),
-          name: vendor.name,
-        }))}
-        baseRatio={ruleGroup ? baseRatioByName.get(ruleGroup) : undefined}
-      />
+      {ruleDialogOpen && (
+        <VendorRatioDialog
+          open
+          onOpenChange={setRuleDialogOpen}
+          onSave={handleRuleSave}
+          editData={ruleEditData}
+          group={ruleGroup}
+          vendors={vendors.map((vendor) => ({
+            key: String(vendor.id),
+            name: vendor.name,
+          }))}
+          baseRatio={ruleGroup ? baseRatioByName.get(ruleGroup) : undefined}
+        />
+      )}
     </Card>
   )
 }
@@ -1646,19 +1639,11 @@ function VendorRatioDialog({
   baseRatio,
 }: VendorRatioDialogProps) {
   const { t } = useTranslation()
-  const [vendorKey, setVendorKey] = useState<string | null>(null)
-  const [ratio, setRatio] = useState('')
-
-  useEffect(() => {
-    if (!open) {
-      setVendorKey(null)
-      setRatio('')
-      return
-    }
-
-    setVendorKey(editData?.vendorKey ?? null)
-    setRatio(editData ? String(editData.ratio) : '')
-  }, [editData, open])
+  const demoMode = useDemoMode()
+  const [vendorKey, setVendorKey] = useState<string | null>(
+    editData?.vendorKey ?? null
+  )
+  const [ratio, setRatio] = useState(editData ? String(editData.ratio) : '')
 
   const vendorOptions = useMemo(() => {
     if (vendorKey && !vendors.some((vendor) => vendor.key === vendorKey)) {
@@ -1697,7 +1682,7 @@ function VendorRatioDialog({
           <Button variant='outline' onClick={() => onOpenChange(false)}>
             {t('Cancel')}
           </Button>
-          <Button onClick={handleSave}>
+          <Button disabled={demoMode} onClick={handleSave}>
             {editData ? t('Update') : t('Add')}
           </Button>
         </>
@@ -1731,7 +1716,7 @@ function VendorRatioDialog({
         </div>
         <div className='space-y-2'>
           <Label>{t('Ratio')}</Label>
-          <Input
+          <BillingInput
             value={ratio}
             onChange={(e) => {
               const val = e.target.value
@@ -1742,7 +1727,7 @@ function VendorRatioDialog({
             placeholder={baseRatio === undefined ? '0.9' : String(baseRatio)}
           />
           <p className='text-muted-foreground text-xs'>
-            {baseRatio !== undefined
+            {!demoMode && baseRatio !== undefined
               ? t('(instead of {{ratio}})', { ratio: baseRatio })
               : t('Replaces the group base ratio for this vendor')}
           </p>
@@ -1784,6 +1769,7 @@ function parseSpecialGroupKey(rawKey: string): {
 
 function GroupDetailSheet(props: GroupDetailSheetProps) {
   const { t } = useTranslation()
+  const demoMode = useDemoMode()
   const name = props.groupName
 
   const detail = useMemo(() => {
@@ -1871,12 +1857,16 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
               <dl className='space-y-1.5 text-sm'>
                 <div className='flex justify-between'>
                   <dt className='text-muted-foreground'>{t('Ratio')}</dt>
-                  <dd className='font-medium'>{detail.ratio ?? '-'}</dd>
+                  <dd className='font-medium'>
+                    {demoMode ? DEMO_MODE_MASK : (detail.ratio ?? '-')}
+                  </dd>
                 </div>
                 <div className='flex justify-between'>
                   <dt className='text-muted-foreground'>{t('Top-up ratio')}</dt>
                   <dd className='font-medium'>
-                    {detail.topupRatio ?? t('Not set')}
+                    {demoMode
+                      ? DEMO_MODE_MASK
+                      : (detail.topupRatio ?? t('Not set'))}
                   </dd>
                 </div>
                 <div className='flex justify-between'>
@@ -1928,7 +1918,9 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
                       <span>
                         {t('Users in {{group}}', { group: item.userGroup })}
                       </span>
-                      <span className='font-medium'>{item.ratio}</span>
+                      <span className='font-medium'>
+                        {demoMode ? DEMO_MODE_MASK : item.ratio}
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -1953,7 +1945,9 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
                           group: item.targetGroup,
                         })}
                       </span>
-                      <span className='font-medium'>{item.ratio}</span>
+                      <span className='font-medium'>
+                        {demoMode ? DEMO_MODE_MASK : item.ratio}
+                      </span>
                     </li>
                   ))}
                 </ul>

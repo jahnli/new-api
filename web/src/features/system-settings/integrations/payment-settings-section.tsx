@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Code2, Eye, ShieldAlert } from 'lucide-react'
 import * as React from 'react'
-import { useForm, type Resolver } from 'react-hook-form'
+import { useForm, useWatch, type Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
@@ -37,7 +37,10 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
+import { BillingInput } from '@/features/system-settings/components/billing-input'
 import { getPaymentErrorTranslation } from '@/features/wallet/lib/payment'
+import { useDemoMode } from '@/hooks/use-demo-mode'
+import { DEMO_MODE_MASK } from '@/lib/demo-mode'
 import { handleServerError } from '@/lib/handle-server-error'
 import { cn } from '@/lib/utils'
 
@@ -218,6 +221,7 @@ export function PaymentSettingsSection({
   complianceDefaults,
 }: PaymentSettingsSectionProps) {
   const { t } = useTranslation()
+  const demoMode = useDemoMode()
   const queryClient = useQueryClient()
   const updateOption = useUpdateOption()
   const initialFormValues = React.useMemo<PaymentFormValues>(
@@ -256,18 +260,28 @@ export function PaymentSettingsSection({
       productID: waffoPancakeProvisionedProductID ?? '',
     })
 
-  React.useEffect(() => {
+  const [previousMethods, setPreviousMethods] = React.useState(
+    waffoDefaultValues.WaffoPayMethods
+  )
+  if (previousMethods !== waffoDefaultValues.WaffoPayMethods) {
+    setPreviousMethods(waffoDefaultValues.WaffoPayMethods)
     setWaffoPayMethods(parseWaffoPayMethods(waffoDefaultValues.WaffoPayMethods))
-  }, [waffoDefaultValues.WaffoPayMethods])
+  }
 
-  React.useEffect(() => {
-    const nextBinding = {
-      storeID: waffoPancakeProvisionedStoreID ?? '',
-      productID: waffoPancakeProvisionedProductID ?? '',
-    }
+  const [previousBinding, setPreviousBinding] = React.useState(
+    waffoPancakeSavedBinding
+  )
+  const storeID = waffoPancakeProvisionedStoreID ?? ''
+  const productID = waffoPancakeProvisionedProductID ?? ''
+  if (
+    previousBinding.storeID !== storeID ||
+    previousBinding.productID !== productID
+  ) {
+    const nextBinding = { storeID, productID }
+    setPreviousBinding(nextBinding)
     setWaffoPancakeSelection(nextBinding)
     setWaffoPancakeSavedBinding(nextBinding)
-  }, [waffoPancakeProvisionedProductID, waffoPancakeProvisionedStoreID])
+  }
 
   const complianceStatements = React.useMemo(
     () => [
@@ -802,7 +816,12 @@ export function PaymentSettingsSection({
     }
   }
 
-  const currentFormValues = form.watch()
+  const handleSubmit = (event?: React.BaseSyntheticEvent) =>
+    form.handleSubmit(onSubmit)(event)
+  const currentFormValues = {
+    ...initialFormValues,
+    ...useWatch({ control: form.control }),
+  }
   const waffoValues: WaffoSettingsValues = {
     WaffoEnabled: currentFormValues.WaffoEnabled,
     WaffoApiKey: currentFormValues.WaffoApiKey,
@@ -893,7 +912,7 @@ export function PaymentSettingsSection({
 
       <Form {...form}>
         <SettingsForm
-          onSubmit={form.handleSubmit(onSubmit)}
+          onSubmit={handleSubmit}
           className={cn(
             'gap-y-8',
             !complianceConfirmed && 'pointer-events-none opacity-40'
@@ -901,7 +920,7 @@ export function PaymentSettingsSection({
           data-no-autosubmit='true'
         >
           <SettingsPageFormActions
-            onSave={form.handleSubmit(onSubmit)}
+            onSave={handleSubmit}
             isSaving={updateOption.isPending || isSubmitting}
             saveLabel='Save all settings'
           />
@@ -938,7 +957,7 @@ export function PaymentSettingsSection({
                           {t('Price (local currency / USD)')}
                         </FormLabel>
                         <FormControl>
-                          <Input
+                          <BillingInput
                             type='number'
                             step='0.01'
                             min={0}
@@ -962,7 +981,7 @@ export function PaymentSettingsSection({
                       <FormItem>
                         <FormLabel>{t('Minimum top-up (USD)')}</FormLabel>
                         <FormControl>
-                          <Input
+                          <BillingInput
                             type='number'
                             step='0.01'
                             min={0}
@@ -986,6 +1005,7 @@ export function PaymentSettingsSection({
                       <div className='mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
                         <FormLabel>{t('Payment methods')}</FormLabel>
                         <Button
+                          disabled={demoMode}
                           type='button'
                           variant='outline'
                           size='sm'
@@ -1008,7 +1028,7 @@ export function PaymentSettingsSection({
                         </Button>
                       </div>
                       <FormControl>
-                        {payMethodsVisualMode ? (
+                        {demoMode || payMethodsVisualMode ? (
                           <PaymentMethodsVisualEditor
                             value={field.value}
                             onChange={field.onChange}
@@ -1049,6 +1069,7 @@ export function PaymentSettingsSection({
                         <div className='mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
                           <FormLabel>{t('Top-up amount options')}</FormLabel>
                           <Button
+                            disabled={demoMode}
                             type='button'
                             variant='outline'
                             size='sm'
@@ -1072,27 +1093,33 @@ export function PaymentSettingsSection({
                             )}
                           </Button>
                         </div>
-                        <FormControl>
-                          {amountOptionsVisualMode ? (
-                            <AmountOptionsVisualEditor
-                              value={field.value}
-                              onChange={field.onChange}
-                            />
-                          ) : (
-                            <JsonCodeEditor
-                              value={field.value}
-                              onChange={field.onChange}
-                              name={field.name}
-                              onBlur={field.onBlur}
-                              textareaRef={field.ref}
-                              placeholder='[10, 20, 50, 100]'
-                              heightClassName='h-40 min-h-40 max-h-40'
-                              aria-invalid={Boolean(
-                                form.formState.errors.AmountOptions
-                              )}
-                            />
-                          )}
-                        </FormControl>
+                        {demoMode ? (
+                          <FormControl>
+                            <Input value={DEMO_MODE_MASK} disabled />
+                          </FormControl>
+                        ) : (
+                          <FormControl>
+                            {amountOptionsVisualMode ? (
+                              <AmountOptionsVisualEditor
+                                value={field.value}
+                                onChange={field.onChange}
+                              />
+                            ) : (
+                              <JsonCodeEditor
+                                value={field.value}
+                                onChange={field.onChange}
+                                name={field.name}
+                                onBlur={field.onBlur}
+                                textareaRef={field.ref}
+                                placeholder='[10, 20, 50, 100]'
+                                heightClassName='h-40 min-h-40 max-h-40'
+                                aria-invalid={Boolean(
+                                  form.formState.errors.AmountOptions
+                                )}
+                              />
+                            )}
+                          </FormControl>
+                        )}
                         <FormDescription>
                           {t('Preset recharge amounts (JSON array)')}
                         </FormDescription>
@@ -1109,6 +1136,7 @@ export function PaymentSettingsSection({
                         <div className='mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
                           <FormLabel>{t('Amount discount')}</FormLabel>
                           <Button
+                            disabled={demoMode}
                             type='button'
                             variant='outline'
                             size='sm'
@@ -1132,27 +1160,33 @@ export function PaymentSettingsSection({
                             )}
                           </Button>
                         </div>
-                        <FormControl>
-                          {amountDiscountVisualMode ? (
-                            <AmountDiscountVisualEditor
-                              value={field.value}
-                              onChange={field.onChange}
-                            />
-                          ) : (
-                            <JsonCodeEditor
-                              value={field.value}
-                              onChange={field.onChange}
-                              name={field.name}
-                              onBlur={field.onBlur}
-                              textareaRef={field.ref}
-                              placeholder='{"100":0.95,"200":0.9}'
-                              heightClassName='h-40 min-h-40 max-h-40'
-                              aria-invalid={Boolean(
-                                form.formState.errors.AmountDiscount
-                              )}
-                            />
-                          )}
-                        </FormControl>
+                        {demoMode ? (
+                          <FormControl>
+                            <Input value={DEMO_MODE_MASK} disabled />
+                          </FormControl>
+                        ) : (
+                          <FormControl>
+                            {amountDiscountVisualMode ? (
+                              <AmountDiscountVisualEditor
+                                value={field.value}
+                                onChange={field.onChange}
+                              />
+                            ) : (
+                              <JsonCodeEditor
+                                value={field.value}
+                                onChange={field.onChange}
+                                name={field.name}
+                                onBlur={field.onBlur}
+                                textareaRef={field.ref}
+                                placeholder='{"100":0.95,"200":0.9}'
+                                heightClassName='h-40 min-h-40 max-h-40'
+                                aria-invalid={Boolean(
+                                  form.formState.errors.AmountDiscount
+                                )}
+                              />
+                            )}
+                          </FormControl>
+                        )}
                         <FormDescription>
                           {t('Discount map by recharge amount (JSON object)')}
                         </FormDescription>
@@ -1501,7 +1535,7 @@ export function PaymentSettingsSection({
                           {t('Unit price (local currency / USD)')}
                         </FormLabel>
                         <FormControl>
-                          <Input
+                          <BillingInput
                             type='number'
                             step='0.01'
                             min={0}
@@ -1523,7 +1557,7 @@ export function PaymentSettingsSection({
                       <FormItem>
                         <FormLabel>{t('Minimum top-up (USD)')}</FormLabel>
                         <FormControl>
-                          <Input
+                          <BillingInput
                             type='number'
                             step='0.01'
                             min={0}
@@ -1669,6 +1703,7 @@ export function PaymentSettingsSection({
                       <div className='mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
                         <FormLabel>{t('Products')}</FormLabel>
                         <Button
+                          disabled={demoMode}
                           type='button'
                           variant='outline'
                           size='sm'
@@ -1691,7 +1726,7 @@ export function PaymentSettingsSection({
                         </Button>
                       </div>
                       <FormControl>
-                        {creemProductsVisualMode ? (
+                        {demoMode || creemProductsVisualMode ? (
                           <CreemProductsVisualEditor
                             value={field.value}
                             onChange={field.onChange}

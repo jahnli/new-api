@@ -57,6 +57,7 @@ import {
 import { usePricingData } from '@/features/pricing/hooks/use-pricing-data'
 import { splitPluginBillingExprKey } from '@/features/pricing/lib/plugin-pricing'
 import { useMediaQuery } from '@/hooks'
+import { useDemoMode } from '@/hooks/use-demo-mode'
 
 import { safeJsonParse } from '../utils/json-parser'
 import type { PricingMode } from './model-pricing-core'
@@ -161,7 +162,8 @@ const ModelRatioVisualEditorComponent = forwardRef<
   ref
 ) {
   const { t } = useTranslation()
-  const { models: pricingModels } = usePricingData()
+  const demoMode = useDemoMode()
+  const { models: pricingModels } = usePricingData(!demoMode)
   const isMobile = useMediaQuery('(max-width: 767px)')
   const [sheetOpen, setSheetOpen] = useState(false)
   const [editorOpen, setEditorOpen] = useState(false)
@@ -618,12 +620,14 @@ const ModelRatioVisualEditorComponent = forwardRef<
         onDelete: handleDelete,
         onRestore: handleRestore,
         onEdit: handleEdit,
-        deleteDisabled: filterMode === 'unset',
+        maskPrices: demoMode,
+        deleteDisabled: demoMode || filterMode === 'unset',
         taskModelNames,
         pricingIssues,
         t,
       }),
     [
+      demoMode,
       handleEdit,
       handleDelete,
       handleRestore,
@@ -745,7 +749,8 @@ const ModelRatioVisualEditorComponent = forwardRef<
   const editRow = editData
     ? models.find((model) => model.name === editData.name)
     : undefined
-  const changedEditRow = editRow?.isDraftChanged ? editRow : undefined
+  const changedEditRow =
+    !demoMode && editRow?.isDraftChanged ? editRow : undefined
   const scrollHeader =
     changedEditRow || editIssues ? (
       <>
@@ -836,7 +841,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
             ]}
             preActions={
               filterMode === 'unset' ? undefined : (
-                <Button onClick={handleAdd}>
+                <Button disabled={demoMode} onClick={handleAdd}>
                   <Plus data-icon='inline-start' />
                   {t('Add model')}
                 </Button>
@@ -936,7 +941,11 @@ const ModelRatioVisualEditorComponent = forwardRef<
                 )}
               </p>
               {filterMode !== 'unset' && (
-                <Button variant='outline' onClick={handleAdd}>
+                <Button
+                  variant='outline'
+                  disabled={demoMode}
+                  onClick={handleAdd}
+                >
                   <Plus data-icon='inline-start' />
                   {t('Add model')}
                 </Button>
@@ -947,7 +956,11 @@ const ModelRatioVisualEditorComponent = forwardRef<
       </div>
 
       <DataTableBulkActions table={table} entityName={t('model')}>
-        <Button size='sm' disabled={!editData} onClick={handleBatchCopy}>
+        <Button
+          size='sm'
+          disabled={demoMode || !editData}
+          onClick={handleBatchCopy}
+        >
           <Copy data-icon='inline-start' />
           {editData
             ? t('Copy {{name}} pricing', { name: editData.name })

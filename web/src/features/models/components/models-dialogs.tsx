@@ -28,6 +28,7 @@ import { useModels } from './models-provider'
 
 export function ModelsDialogs() {
   const {
+    demoMode,
     open,
     setOpen,
     currentRow,
@@ -39,7 +40,7 @@ export function ModelsDialogs() {
   return (
     <>
       <PriceSyncDialog
-        open={open === 'price-sync'}
+        open={!demoMode && open === 'price-sync'}
         onOpenChange={(value) => !value && setOpen(null)}
       />
       {/* Model Create/Update/Pricing Dialog */}

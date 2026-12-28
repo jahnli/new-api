@@ -19,12 +19,25 @@ import { getUsageLogChannelDisplay } from '@/features/usage-logs/lib/channel-vis
 import { useDemoMode } from '@/hooks/use-demo-mode'
 import { formatQuotaWithCurrency } from '@/lib/currency'
 import dayjs from '@/lib/dayjs'
+import { maskFormattedCurrencyAmount } from '@/lib/demo-mode'
 
 import type { ImageAuditItem } from '../types'
 
 /** Reuses the image-studio mode wording so audit and studio stay consistent. */
 export function imageAuditModeLabelKey(mode: string): string {
   return mode === 'edit' ? 'Image to image' : 'Text to image'
+}
+
+export function formatImageAuditCost(
+  quota: ImageAuditItem['quota'],
+  demoMode: boolean
+): string {
+  const cost = formatQuotaWithCurrency(quota ?? 0, {
+    digitsLarge: 2,
+    digitsSmall: 2,
+    abbreviate: false,
+  })
+  return demoMode ? maskFormattedCurrencyAmount(cost) : cost
 }
 
 export function ImageAuditUserCell(props: {
@@ -290,11 +303,7 @@ export function useImageAuditColumns(
         size: 60,
         cell: ({ row }) => (
           <span className='border-border/80 bg-muted/60 inline-flex min-h-6 w-fit max-w-full items-center rounded-md border px-1.5 py-1 text-sm leading-none font-normal [overflow-wrap:anywhere] tabular-nums'>
-            {formatQuotaWithCurrency(row.original.quota ?? 0, {
-              digitsLarge: 2,
-              digitsSmall: 2,
-              abbreviate: false,
-            })}
+            {formatImageAuditCost(row.original.quota, demoMode)}
           </span>
         ),
       },

@@ -13,11 +13,14 @@ import {
 } from '@/features/image-studio/lib/image-utils'
 import { LogUserIdentity } from '@/features/usage-logs/components/log-user-identity'
 import { ModelBadge } from '@/features/usage-logs/components/model-badge'
-import { formatQuotaWithCurrency } from '@/lib/currency'
+import { useDemoMode } from '@/hooks/use-demo-mode'
 import dayjs from '@/lib/dayjs'
 
 import type { ImageAuditItem } from '../types'
-import { imageAuditModeLabelKey } from './image-audit-columns'
+import {
+  formatImageAuditCost,
+  imageAuditModeLabelKey,
+} from './image-audit-columns'
 
 interface ImageAuditDetailDialogProps {
   open: boolean
@@ -38,6 +41,7 @@ function DetailField(props: { label: string; children: ReactNode }) {
 /** Full generation record: user, every stored field, prompt and image grid. */
 export function ImageAuditDetailDialog(props: ImageAuditDetailDialogProps) {
   const { t } = useTranslation()
+  const demoMode = useDemoMode()
 
   if (!props.item) return null
   const item = props.item
@@ -141,11 +145,7 @@ export function ImageAuditDetailDialog(props: ImageAuditDetailDialogProps) {
             </DetailField>
             <DetailField label={t('Cost')}>
               <span className='tabular-nums'>
-                {formatQuotaWithCurrency(item.quota ?? 0, {
-                  digitsLarge: 2,
-                  digitsSmall: 2,
-                  abbreviate: false,
-                })}
+                {formatImageAuditCost(item.quota, demoMode)}
               </span>
             </DetailField>
             <DetailField label={t('Tokens')}>

@@ -37,6 +37,7 @@ import {
 } from '@/features/model-pricing/api'
 import { modelPricingDisplay } from '@/features/model-pricing/pricing'
 import { ModelPriceCell } from '@/features/pricing/components/model-price-cell'
+import { DEMO_MODE_MASK } from '@/lib/demo-mode'
 import { formatTimestampToDate } from '@/lib/format'
 import { getLobeIcon } from '@/lib/lobe-icon'
 
@@ -58,7 +59,7 @@ export function useModelsColumns(
 ): ColumnDef<Model>[] {
   const { t } = useTranslation()
   const canPrice = useCanEditModelPricing()
-  const { setCurrentRow, setOpen } = useModels()
+  const { setCurrentRow, setOpen, demoMode } = useModels()
   const vendorMap = useMemo(
     () => new Map(vendors.map((vendor) => [vendor.id, vendor])),
     [vendors]
@@ -168,7 +169,7 @@ export function useModelsColumns(
               </span>
             )
           }
-          if (pricingState) {
+          if (!demoMode && pricingState) {
             return (
               <span className='text-muted-foreground text-xs'>
                 {pricingState === 'error'
@@ -190,16 +191,20 @@ export function useModelsColumns(
                 setOpen('price-model')
               }}
             >
-              <ModelPriceCell
-                model={modelPricingDisplay(
-                  entry ?? {
-                    model_name: row.original.model_name,
-                    effective: {},
-                  }
-                )}
-                options={{ tokenUnit: 'M' }}
-                showExpression={false}
-              />
+              {demoMode ? (
+                DEMO_MODE_MASK
+              ) : (
+                <ModelPriceCell
+                  model={modelPricingDisplay(
+                    entry ?? {
+                      model_name: row.original.model_name,
+                      effective: {},
+                    }
+                  )}
+                  options={{ tokenUnit: 'M' }}
+                  showExpression={false}
+                />
+              )}
             </Button>
           )
         },
@@ -380,5 +385,14 @@ export function useModelsColumns(
         meta: { mobileHidden: true },
       },
     ]
-  }, [t, canPrice, vendorMap, priceMap, pricingState, setCurrentRow, setOpen])
+  }, [
+    t,
+    canPrice,
+    demoMode,
+    vendorMap,
+    priceMap,
+    pricingState,
+    setCurrentRow,
+    setOpen,
+  ])
 }

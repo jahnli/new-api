@@ -50,6 +50,7 @@ import {
   pricingOptions,
 } from '@/features/model-pricing/pricing'
 import { useMediaQuery } from '@/hooks'
+import { useDemoMode } from '@/hooks/use-demo-mode'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
@@ -195,6 +196,7 @@ export const ModelRatioForm = memo(function ModelRatioForm({
   variant = 'default',
 }: ModelRatioFormProps) {
   const { t } = useTranslation()
+  const demoMode = useDemoMode()
   const isUnsetVariant = variant === 'unset'
   const [editMode, setEditMode] = useState<'visual' | 'json'>('visual')
   const visualEditorRef = useRef<ModelRatioVisualEditorHandle>(null)
@@ -263,6 +265,7 @@ export const ModelRatioForm = memo(function ModelRatioForm({
 
   // Every price change is confirmed before it is saved.
   const handleSave = useCallback(async () => {
+    if (demoMode) return
     if (editMode === 'visual') {
       const committed = await visualEditorRef.current?.commitOpenEditor()
       if (committed === false) return
@@ -277,7 +280,7 @@ export const ModelRatioForm = memo(function ModelRatioForm({
       return
     }
     setConfirmOpen(true)
-  }, [editMode, form, onSave, savedValues])
+  }, [demoMode, editMode, form, onSave, savedValues])
 
   const handleConfirmSave = useCallback(async () => {
     await form.handleSubmit(onSave)()
@@ -311,7 +314,7 @@ export const ModelRatioForm = memo(function ModelRatioForm({
   return (
     <Form {...form}>
       <div className='flex min-h-0 flex-1 flex-col gap-6'>
-        {!isUnsetVariant && (
+        {!demoMode && !isUnsetVariant && (
           <div className='flex shrink-0 flex-wrap items-center justify-end gap-2'>
             <SettingsPageActionsPortal>
               <FormField
@@ -433,7 +436,7 @@ export const ModelRatioForm = memo(function ModelRatioForm({
           </div>
         )}
 
-        {editMode === 'visual' ? (
+        {demoMode || editMode === 'visual' ? (
           <div className='flex min-h-0 flex-1 flex-col gap-6'>
             <ModelRatioVisualEditor
               ref={visualEditorRef}
@@ -498,7 +501,7 @@ export const ModelRatioForm = memo(function ModelRatioForm({
         )}
       </div>
       <PriceChangesDialog
-        open={confirmOpen}
+        open={!demoMode && confirmOpen}
         onOpenChange={setConfirmOpen}
         rows={changeRows}
         onConfirm={handleConfirmSave}

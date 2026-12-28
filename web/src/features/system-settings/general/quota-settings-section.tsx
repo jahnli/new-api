@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
+import { BillingInput } from '@/features/system-settings/components/billing-input'
 
 import { FormDirtyIndicator } from '../components/form-dirty-indicator'
 import { FormNavigationGuard } from '../components/form-navigation-guard'
@@ -106,7 +107,7 @@ export function QuotaSettingsSection({
                 <FormItem>
                   <FormLabel>{t('New User Quota')}</FormLabel>
                   <FormControl>
-                    <Input
+                    <BillingInput
                       type='number'
                       value={field.value ?? ''}
                       onChange={handleNumberChange(field.onChange)}
@@ -132,7 +133,7 @@ export function QuotaSettingsSection({
                     {t('Wallet pre-consume bypass threshold (USD)')}
                   </FormLabel>
                   <FormControl>
-                    <Input
+                    <BillingInput
                       type='number'
                       min={0}
                       step='any'
@@ -160,7 +161,7 @@ export function QuotaSettingsSection({
                 <FormItem>
                   <FormLabel>{t('Input pre-consume multiplier')}</FormLabel>
                   <FormControl>
-                    <Input
+                    <BillingInput
                       type='number'
                       min={0}
                       step='any'

@@ -73,6 +73,8 @@ import type {
   BillingUsageExample,
   BillingUsageSchema,
 } from '@/features/pricing/types'
+import { useDemoMode } from '@/hooks/use-demo-mode'
+import { DEMO_MODE_MASK } from '@/lib/demo-mode'
 
 import { formatPricingNumber } from './pricing-format'
 import { RequestSimulation } from './request-simulation'
@@ -107,6 +109,8 @@ type TaskBillingPreviewProps = {
 
 function TaskBillingPreview(props: TaskBillingPreviewProps) {
   const { t, i18n } = useTranslation()
+  const demoMode = useDemoMode()
+  if (demoMode) return null
   const enumFields = getTaskEnumFields(props.usageSchema)
   const numberFields = getTaskNumberFields(props.usageSchema)
   const result = props.config
@@ -297,6 +301,7 @@ const TaskUsagePricingEditorImpl = memo(function TaskUsagePricingEditor(
   props: TaskUsagePricingEditorProps
 ) {
   const { t, i18n } = useTranslation()
+  const demoMode = useDemoMode()
   const [editorMode, setEditorMode] = useState<EditorMode>(() =>
     props.billingExpr &&
     !tryParseTaskMatrixConfig(props.billingExpr, props.usageSchema)
@@ -641,7 +646,8 @@ const TaskUsagePricingEditorImpl = memo(function TaskUsagePricingEditor(
             <Field className='gap-2 border-t pt-3'>
               <FieldLabel>{t('Request rule pricing')}</FieldLabel>
               <Textarea
-                value={props.requestRuleExpr}
+                disabled={demoMode}
+                value={demoMode ? DEMO_MODE_MASK : props.requestRuleExpr}
                 onChange={(event) =>
                   props.onRequestRuleExprChange(event.target.value)
                 }
@@ -683,7 +689,8 @@ const TaskUsagePricingEditorImpl = memo(function TaskUsagePricingEditor(
             </Alert>
             <Textarea
               aria-label={t('Billing expression')}
-              value={rawExpr}
+              disabled={demoMode}
+              value={demoMode ? DEMO_MODE_MASK : rawExpr}
               onChange={(event) => handleRawChange(event.target.value)}
               placeholder='tier("标准", u("seconds") * 0.4)'
               rows={7}
@@ -703,23 +710,25 @@ const TaskUsagePricingEditorImpl = memo(function TaskUsagePricingEditor(
           </div>
         )}
       </div>
-      <RequestSimulation
-        expression={
-          editorMode === 'raw'
-            ? rawExpr
-            : combineBillingExpr(
-                generateTaskExprFromConfig(
-                  { tiers: visualTiers },
-                  props.usageSchema
-                ),
-                props.requestRuleExpr
-              )
-        }
-        usage={previewSample}
-        usageSchema={props.usageSchema}
-        currency={props.currency}
-        mode='task'
-      />
+      {!demoMode && (
+        <RequestSimulation
+          expression={
+            editorMode === 'raw'
+              ? rawExpr
+              : combineBillingExpr(
+                  generateTaskExprFromConfig(
+                    { tiers: visualTiers },
+                    props.usageSchema
+                  ),
+                  props.requestRuleExpr
+                )
+          }
+          usage={previewSample}
+          usageSchema={props.usageSchema}
+          currency={props.currency}
+          mode='task'
+        />
+      )}
     </div>
   )
 })

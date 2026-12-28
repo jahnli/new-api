@@ -51,6 +51,8 @@ import {
   getCachePricingMode,
   type CachePricingMode,
 } from '@/features/pricing/lib/cache-pricing'
+import { useDemoMode } from '@/hooks/use-demo-mode'
+import { DEMO_MODE_MASK } from '@/lib/demo-mode'
 
 import { TierPriceFields } from './tier-price-fields'
 import { VisualConditionTree } from './visual-condition-tree'
@@ -184,6 +186,7 @@ function PricingRuleCard(
   }
 ) {
   const { t, i18n } = useTranslation()
+  const demoMode = useDemoMode()
   const node = props.node
   const [open, setOpen] = useState(true)
   const tier = node.kind === 'tier' ? node : node.yes
@@ -270,8 +273,10 @@ function PricingRuleCard(
                       ? t('Price per image')
                       : t('Price per request')}
                     :{' '}
-                    {formatPricingAmount(tier.fixedPrice, props.currency) ||
-                      '—'}
+                    {demoMode
+                      ? DEMO_MODE_MASK
+                      : formatPricingAmount(tier.fixedPrice, props.currency) ||
+                        '—'}
                     /{props.imageCount ? t('image') : t('request')}
                     {props.showImageRequestHint && (
                       <span className='text-muted-foreground mt-1 block'>
@@ -296,8 +301,12 @@ function PricingRuleCard(
                               : price.variable
                           )}
                           :{' '}
-                          {formatPricingAmount(price.value, props.currency) ||
-                            '—'}
+                          {demoMode
+                            ? DEMO_MODE_MASK
+                            : formatPricingAmount(
+                                price.value,
+                                props.currency
+                              ) || '—'}
                         </span>
                       )
                     })}

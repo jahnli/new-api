@@ -19,6 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 /* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useContext, useState } from 'react'
 
+import { useDemoMode } from '@/hooks/use-demo-mode'
+
 import type {
   Model,
   ModelTabCategory,
@@ -47,6 +49,7 @@ type DialogType =
   | null
 
 type ModelsContextType = {
+  demoMode: boolean
   open: DialogType
   setOpen: (open: DialogType) => void
   currentRow: Model | null
@@ -78,6 +81,7 @@ const ModelsContext = createContext<ModelsContextType | undefined>(undefined)
 // ============================================================================
 
 export function ModelsProvider({ children }: { children: React.ReactNode }) {
+  const demoMode = useDemoMode()
   const [open, setOpen] = useState<DialogType>(null)
   const [currentRow, setCurrentRow] = useState<Model | null>(null)
   const [currentVendor, setCurrentVendor] = useState<Vendor | null>(null)
@@ -98,6 +102,7 @@ export function ModelsProvider({ children }: { children: React.ReactNode }) {
   return (
     <ModelsContext.Provider
       value={{
+        demoMode,
         open,
         setOpen,
         currentRow,

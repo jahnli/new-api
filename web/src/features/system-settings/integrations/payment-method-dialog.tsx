@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
 
@@ -18,6 +18,9 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { useDemoMode } from '@/hooks/use-demo-mode'
+
+import { BillingInput } from '../components/billing-input'
 
 const createPaymentMethodDialogSchema = (t: (key: string) => string) =>
   z.object({
@@ -64,6 +67,7 @@ export function PaymentMethodDialog({
   editData,
 }: PaymentMethodDialogProps) {
   const { t } = useTranslation()
+  const demoMode = useDemoMode()
   const isEditMode = !!editData
   const paymentMethodDialogSchema = createPaymentMethodDialogSchema(t)
   const paymentTypeOptions = [
@@ -105,7 +109,7 @@ export function PaymentMethodDialog({
     },
   })
 
-  const iconValue = form.watch('icon')
+  const iconValue = useWatch({ control: form.control, name: 'icon' })
 
   useEffect(() => {
     if (editData) {
@@ -159,7 +163,11 @@ export function PaymentMethodDialog({
           >
             {t('Cancel')}
           </Button>
-          <Button type='submit' form={PAYMENT_METHOD_FORM_ID}>
+          <Button
+            disabled={demoMode}
+            type='submit'
+            form={PAYMENT_METHOD_FORM_ID}
+          >
             {isEditMode ? t('Update') : t('Add')}
           </Button>
         </>
@@ -168,7 +176,11 @@ export function PaymentMethodDialog({
       <Form {...form}>
         <form
           id={PAYMENT_METHOD_FORM_ID}
-          onSubmit={form.handleSubmit(handleSubmit)}
+          onSubmit={
+            demoMode
+              ? (event) => event.preventDefault()
+              : form.handleSubmit(handleSubmit)
+          }
           className='space-y-4'
         >
           <FormField
@@ -278,7 +290,7 @@ export function PaymentMethodDialog({
               <FormItem>
                 <FormLabel>{t('Minimum top-up (optional)')}</FormLabel>
                 <FormControl>
-                  <Input
+                  <BillingInput
                     type='number'
                     step='0.01'
                     placeholder={t('e.g., 50')}

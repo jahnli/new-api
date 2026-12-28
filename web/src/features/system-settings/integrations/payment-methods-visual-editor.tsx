@@ -12,6 +12,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
+import { useDemoMode } from '@/hooks/use-demo-mode'
+import { DEMO_MODE_MASK } from '@/lib/demo-mode'
 
 import { safeJsonParseWithValidation } from '../utils/json-parser'
 import { isArray } from '../utils/json-validators'
@@ -45,6 +47,7 @@ export function PaymentMethodsVisualEditor({
   onChange,
 }: PaymentMethodsVisualEditorProps) {
   const { t } = useTranslation()
+  const demoMode = useDemoMode()
   const paymentTemplates = [
     {
       name: t('Epay Alipay'),
@@ -229,7 +232,11 @@ export function PaymentMethodsVisualEditor({
           <Popover>
             <PopoverTrigger
               render={
-                <Button variant='outline' className='flex-1 sm:flex-none' />
+                <Button
+                  disabled={demoMode}
+                  variant='outline'
+                  className='flex-1 sm:flex-none'
+                />
               }
             >
               <Lightbulb className='h-4 w-4 sm:mr-2' />
@@ -262,6 +269,7 @@ export function PaymentMethodsVisualEditor({
             </PopoverContent>
           </Popover>
           <Button
+            disabled={demoMode}
             type='button'
             onClick={(e) => {
               e.preventDefault()
@@ -335,7 +343,7 @@ export function PaymentMethodsVisualEditor({
                 cell: (method) =>
                   method.min_topup ? (
                     <span className='font-mono text-sm'>
-                      {method.min_topup}
+                      {demoMode ? DEMO_MODE_MASK : method.min_topup}
                     </span>
                   ) : (
                     <span className='text-muted-foreground text-sm'>—</span>
@@ -348,6 +356,7 @@ export function PaymentMethodsVisualEditor({
                 cellClassName: 'text-right',
                 cell: (method) => (
                   <StaticRowActions
+                    deleteDisabled={demoMode}
                     editLabel={t('Edit')}
                     deleteLabel={t('Delete')}
                     menuLabel={t('Open menu')}
@@ -396,6 +405,7 @@ export function PaymentMethodsVisualEditor({
                         <Pencil className='h-4 w-4' />
                       </Button>
                       <Button
+                        disabled={demoMode}
                         type='button'
                         variant='ghost'
                         size='sm'
@@ -434,7 +444,9 @@ export function PaymentMethodsVisualEditor({
                         <span className='text-muted-foreground min-w-20'>
                           {t('Min Top-up:')}
                         </span>
-                        <span className='font-mono'>{method.min_topup}</span>
+                        <span className='font-mono'>
+                          {demoMode ? DEMO_MODE_MASK : method.min_topup}
+                        </span>
                       </div>
                     )}
                   </div>

@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next'
 
 import { TextTooltip } from '@/components/text-tooltip'
 import { getCurrencyLabel } from '@/lib/currency'
+import { DEMO_MODE_MASK } from '@/lib/demo-mode'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { DEFAULT_TOKEN_UNIT } from '../constants'
@@ -49,6 +50,7 @@ export function ModelPriceCell(props: {
   model: PricingModel
   options?: ModelPriceCellOptions
   showExpression?: boolean
+  maskPrices?: boolean
 }) {
   const { t, i18n } = useTranslation()
   const model = useMemo(() => withBasePricing(props.model), [props.model])
@@ -114,7 +116,7 @@ export function ModelPriceCell(props: {
           )}
           {props.showExpression !== false && (
             <code className='text-muted-foreground mt-1 line-clamp-2 block text-xs break-all whitespace-normal'>
-              {dynamic.rawExpression}
+              {props.maskPrices ? DEMO_MODE_MASK : dynamic.rawExpression}
             </code>
           )}
         </span>
@@ -247,11 +249,15 @@ export function ModelPriceCell(props: {
                 {metric.label}
               </span>
             </TextTooltip>
-            <TextTooltip content={metric.value}>
-              <span className='min-w-0 font-mono text-sm break-words whitespace-normal tabular-nums'>
-                {metric.value}
-              </span>
-            </TextTooltip>
+            {props.maskPrices ? (
+              <span className='font-mono text-sm'>{DEMO_MODE_MASK}</span>
+            ) : (
+              <TextTooltip content={metric.value}>
+                <span className='min-w-0 font-mono text-sm break-words whitespace-normal tabular-nums'>
+                  {metric.value}
+                </span>
+              </TextTooltip>
+            )}
           </span>
         ))}
       </span>

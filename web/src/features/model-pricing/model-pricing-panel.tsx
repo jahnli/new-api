@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -36,6 +36,8 @@ import {
   ModelPricingEditorPanel,
   type ModelPricingEditorPanelHandle,
 } from '@/features/system-settings/models/model-pricing-sheet'
+import { useDemoMode } from '@/hooks/use-demo-mode'
+import { DEMO_MODE_MASK } from '@/lib/demo-mode'
 import { handleServerError } from '@/lib/handle-server-error'
 import { usePricingCurrencyPreference } from '@/stores/pricing-preferences-store'
 import { useSystemConfigStore } from '@/stores/system-config-store'
@@ -60,10 +62,16 @@ export function ModelPricingPanel(props: {
   const { t } = useTranslation()
   const currencyConfig = useSystemConfigStore((state) => state.config.currency)
   const currencyPreference = usePricingCurrencyPreference().currency
+  const demoMode = useDemoMode()
   const canEdit = useCanEditModelPricing()
   const query = useModelPricing([props.modelName], Boolean(props.modelName))
   const save = useSaveModelPricing()
-  const [entry, setEntry] = useState<ModelPricingEntry | null>(null)
+  const loaded = query.data?.entries.find(
+    (item) => item.model_name === props.modelName
+  )
+  // Keep the editor's original version until the user saves or explicitly reloads.
+  const [entry, setEntry] = useState<ModelPricingEntry | null>(loaded ?? null)
+  if (loaded && entry?.model_name !== props.modelName) setEntry(loaded)
   const [resetOpen, setResetOpen] = useState(false)
   const editor = useRef<ModelPricingEditorPanelHandle>(null)
   const editData = useMemo(() => {
@@ -77,17 +85,8 @@ export function ModelPricingPanel(props: {
     return pricingRow(entry.model_name, values)
   }, [entry])
 
-  useEffect(() => {
-    const loaded = query.data?.entries.find(
-      (item) => item.model_name === props.modelName
-    )
-    if (loaded && (!entry || entry.model_name !== props.modelName)) {
-      setEntry(loaded)
-    }
-  }, [query.data, entry, props.modelName])
-
   const persist = async (reset = false) => {
-    if (!entry) return
+    if (demoMode || !canEdit || !entry) return
     try {
       const draft = reset ? null : await editor.current?.commitDraft()
       if (!reset && !draft) return
@@ -127,7 +126,9 @@ export function ModelPricingPanel(props: {
       />
     )
   }
-  if (!editData || !entry) return <LoadingState />
+  if (!editData || entry?.model_name !== props.modelName) {
+    return <LoadingState />
+  }
   const effectivePricing = modelPricingDisplay(entry)
   const siteCurrency = getSitePricingCurrency(currencyConfig)
   const currency =
@@ -208,8 +209,8 @@ export function ModelPricingPanel(props: {
         editData={editData}
         usageSchema={entry.usage_schema}
         pluginVariants={entry.plugin_variants}
-        onDirtyChange={props.onDirtyChange}
-        onSave={() => persist()}
+        onDirtyChange={demoMode ? undefined : props.onDirtyChange}
+        onSave={demoMode ? undefined : () => persist()}
         isSaving={save.isPending}
         className='rounded-none border-0'
         scrollHeader={
@@ -226,7 +227,7 @@ export function ModelPricingPanel(props: {
                 variant='outline'
                 size='sm'
                 onClick={() => setResetOpen(true)}
-                disabled={save.isPending}
+                disabled={demoMode || save.isPending}
               >
                 {t('Restore default pricing')}
               </Button>
@@ -247,10 +248,12 @@ export function ModelPricingPanel(props: {
                   model={effectivePricing}
                   options={{ tokenUnit: 'M' }}
                   showExpression={false}
+                  maskPrices={demoMode}
                 />
               </div>
               {isDynamicPricingModel(effectivePricing) ? (
                 <DynamicPricingBreakdown
+                  maskPrices={demoMode}
                   modelName={effectivePricing.model_name}
                   compact
                   billingExpr={effectivePricing.billing_expr}
@@ -264,7 +267,7 @@ export function ModelPricingPanel(props: {
                       <div key={row.key}>
                         <dt className='text-muted-foreground'>{row.label}</dt>
                         <dd className='mt-1 font-mono tabular-nums'>
-                          {row.value}
+                          {demoMode ? DEMO_MODE_MASK : row.value}
                           {row.unit !== 'none' && ' / 1M'}
                         </dd>
                       </div>
@@ -273,7 +276,7 @@ export function ModelPricingPanel(props: {
                 )
               )}
             </section>
-            {save.isError && (
+            {!demoMode && save.isError && (
               <div>
                 <p role='alert' className='text-destructive mb-2 text-sm'>
                   {save.error?.message}
@@ -300,7 +303,7 @@ export function ModelPricingPanel(props: {
         }
       />
       <ConfirmDialog
-        open={resetOpen}
+        open={!demoMode && resetOpen}
         onOpenChange={setResetOpen}
         title={t('Restore default pricing')}
         desc={t(
