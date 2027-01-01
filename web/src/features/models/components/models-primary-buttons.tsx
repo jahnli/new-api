@@ -36,7 +36,7 @@ import { useModels } from './models-provider'
 
 export function ModelsPrimaryButtons() {
   const { t } = useTranslation()
-  const { setOpen, setCurrentRow } = useModels()
+  const { setOpen, setCurrentRow, demoMode } = useModels()
   const canPrice = useCanEditModelPricing()
   // The order is a site setting, which only the root user can save.
   const isRoot = useAuthStore(
@@ -65,7 +65,7 @@ export function ModelsPrimaryButtons() {
       <Button onClick={handleSync} variant='outline' size='sm'>
         {t('Sync metadata')}
       </Button>
-      {canPrice && (
+      {canPrice && !demoMode && (
         <Button
           onClick={() => setOpen('price-sync')}
           variant='outline'

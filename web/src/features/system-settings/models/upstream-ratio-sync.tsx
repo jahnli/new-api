@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckSquare, RefreshCcw } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { ErrorState } from '@/components/error-state'
 import { Button } from '@/components/ui/button'
 import { ButtonGroup } from '@/components/ui/button-group'
+import { Input } from '@/components/ui/input'
 import {
   buildPricingChanges,
   getModelPricing,
@@ -20,6 +21,8 @@ import {
   isValidPricingCurrency,
 } from '@/features/model-pricing/currency'
 import { applyPriceSyncSelections } from '@/features/model-pricing/pricing'
+import { useDemoMode } from '@/hooks/use-demo-mode'
+import { DEMO_MODE_MASK } from '@/lib/demo-mode'
 import { handleServerError } from '@/lib/handle-server-error'
 import {
   requireServerSuccess,
@@ -78,6 +81,21 @@ type SyncPreview = {
 
 export function UpstreamRatioSync() {
   const { t } = useTranslation()
+  const demoMode = useDemoMode()
+  if (demoMode) {
+    return (
+      <Input
+        disabled
+        value={DEMO_MODE_MASK}
+        aria-label={t('Upstream price sync')}
+      />
+    )
+  }
+  return <UpstreamPriceEditor />
+}
+
+function UpstreamPriceEditor() {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const currencyConfig = useSystemConfigStore((state) => state.config.currency)
   const currency = useMemo(
@@ -90,7 +108,7 @@ export function UpstreamRatioSync() {
   const [channelDialogOpen, setChannelDialogOpen] = useState(false)
   const [conflictDialogOpen, setConflictDialogOpen] = useState(false)
   const [selectedChannelIds, setSelectedChannelIds] = useState<number[]>([])
-  const [channelEndpoints, setChannelEndpoints] = useState<
+  const [endpointOverrides, setChannelEndpoints] = useState<
     Record<number, string>
   >({})
   const [differences, setDifferences] = useState<DifferencesMap>({})
@@ -126,16 +144,13 @@ export function UpstreamRatioSync() {
     enabled: channelDialogOpen,
   })
   const channels = useMemo(() => channelsData?.data ?? [], [channelsData?.data])
-  useEffect(() => {
-    if (!channels.length) return
-    setChannelEndpoints((previous) => {
-      const next = { ...previous }
-      for (const channel of channels) {
-        next[channel.id] ??= getDefaultEndpointForChannel(channel)
-      }
-      return next
-    })
-  }, [channels])
+  const channelEndpoints = useMemo(() => {
+    const endpoints = { ...endpointOverrides }
+    for (const channel of channels) {
+      endpoints[channel.id] ??= getDefaultEndpointForChannel(channel)
+    }
+    return endpoints
+  }, [channels, endpointOverrides])
   const adjustedPrices = useMemo(
     () =>
       Object.fromEntries(

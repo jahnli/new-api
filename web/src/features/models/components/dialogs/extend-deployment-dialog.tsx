@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -8,6 +8,8 @@ import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
+import { useDemoMode } from '@/hooks/use-demo-mode'
+import { DEMO_MODE_MASK } from '@/lib/demo-mode'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
@@ -29,13 +31,15 @@ export function ExtendDeploymentDialog({
   deploymentId: string | number | null
 }) {
   const { t } = useTranslation()
+  const demoMode = useDemoMode()
   const queryClient = useQueryClient()
   const [hours, setHours] = useState(1)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  useEffect(() => {
-    if (open) setHours(1)
-  }, [open])
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) setHours(1)
+    onOpenChange(nextOpen)
+  }
 
   const { data: detailsRes, isLoading: isLoadingDetails } = useQuery({
     queryKey: ['deployment-details-for-extend', deploymentId],
@@ -97,10 +101,11 @@ export function ExtendDeploymentDialog({
             })
           : null)
       ),
-    enabled: open && Boolean(priceParams) && hours > 0,
+    enabled: open && !demoMode && Boolean(priceParams) && hours > 0,
   })
 
   const priceSummary = useMemo(() => {
+    if (demoMode) return DEMO_MODE_MASK
     const data = priceRes?.data
     if (!data || typeof data !== 'object') return ''
     const record = data as Record<string, unknown>
@@ -117,7 +122,7 @@ export function ExtendDeploymentDialog({
     const currency = record.currency ?? 'USDC'
     if (total === undefined || total === null) return ''
     return `${String(total)} ${String(currency).toUpperCase()}`.trim()
-  }, [priceRes])
+  }, [demoMode, priceRes])
 
   const canSubmit = Boolean(deploymentId) && hours > 0 && !isSubmitting
 
@@ -137,7 +142,7 @@ export function ExtendDeploymentDialog({
           queryKey: deploymentsQueryKeys.lists(),
         })
         queryClient.invalidateQueries({ queryKey: ['deployment-details'] })
-        onOpenChange(false)
+        handleOpenChange(false)
         return
       }
       handleServerError(res, t('Extend failed'))
@@ -151,7 +156,7 @@ export function ExtendDeploymentDialog({
   return (
     <Dialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={handleOpenChange}
       title={t('Extend deployment')}
       contentClassName='sm:max-w-lg'
       footerClassName='mt-4'
@@ -159,7 +164,7 @@ export function ExtendDeploymentDialog({
       bodyClassName='space-y-4'
       footer={
         <>
-          <Button variant='outline' onClick={() => onOpenChange(false)}>
+          <Button variant='outline' onClick={() => handleOpenChange(false)}>
             {t('Cancel')}
           </Button>
           <Button onClick={() => void onSubmit()} disabled={!canSubmit}>

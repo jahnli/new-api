@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
+import { BillingInput } from '@/features/system-settings/components/billing-input'
 
 import { SettingsSwitchField } from '../components/settings-form-layout'
 
@@ -247,7 +248,7 @@ export function WaffoSettingsSection({
           </div>
           <div className='grid gap-1.5'>
             <Label>{t('Unit price (USD)')}</Label>
-            <Input
+            <BillingInput
               type='number'
               step={0.1}
               min={0}
@@ -262,7 +263,7 @@ export function WaffoSettingsSection({
           </div>
           <div className='grid gap-1.5'>
             <Label>{t('Minimum top-up quantity')}</Label>
-            <Input
+            <BillingInput
               type='number'
               min={1}
               value={values.WaffoMinTopUp}

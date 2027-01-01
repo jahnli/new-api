@@ -30,6 +30,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useDemoMode } from '@/hooks/use-demo-mode'
+import { DEMO_MODE_MASK } from '@/lib/demo-mode'
 import { usePricingCurrencyPreference } from '@/stores/pricing-preferences-store'
 
 import { isValidPricingCurrency, type PricingCurrency } from './currency'
@@ -38,6 +40,7 @@ export function PricingCurrencySelector(props: {
   siteCurrency: PricingCurrency | null
 }) {
   const { t } = useTranslation()
+  const demoMode = useDemoMode()
   const id = useId()
   const preference = usePricingCurrencyPreference()
   const available = isValidPricingCurrency(props.siteCurrency)
@@ -78,7 +81,9 @@ export function PricingCurrencySelector(props: {
           {available && props.siteCurrency && (
             <p className='mt-3 text-sm'>
               {t('Current exchange rate: 1 USD = {{rate}} {{currency}}', {
-                rate: String(props.siteCurrency.exchangeRate),
+                rate: demoMode
+                  ? DEMO_MODE_MASK
+                  : String(props.siteCurrency.exchangeRate),
                 currency: props.siteCurrency.label,
               })}
             </p>

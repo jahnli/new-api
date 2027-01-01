@@ -100,6 +100,8 @@ import {
   buildEstimatorTokens,
   generateExprFromVisualConfig,
 } from '@/features/pricing/lib/tier-expr'
+import { useDemoMode } from '@/hooks/use-demo-mode'
+import { DEMO_MODE_MASK } from '@/lib/demo-mode'
 import { cn } from '@/lib/utils'
 
 import {
@@ -570,6 +572,7 @@ function RuleGroupCard({
   onRemove,
 }: RuleGroupCardProps) {
   const { t } = useTranslation()
+  const demoMode = useDemoMode()
 
   const handleConditionChange = (
     conditionIndex: number,
@@ -645,16 +648,20 @@ function RuleGroupCard({
 
       <div className='flex items-center gap-2'>
         <Label className='text-xs'>{t('Multiplier')}</Label>
-        <DraftNumberInput
-          min={0}
-          step={0.000001}
-          value={group.multiplier}
-          onValueChange={(value) =>
-            onChange({ ...group, multiplier: String(value) })
-          }
-          className='w-32'
-          placeholder='1.0'
-        />
+        {demoMode ? (
+          <Input value={DEMO_MODE_MASK} disabled className='w-32' />
+        ) : (
+          <DraftNumberInput
+            min={0}
+            step={0.000001}
+            value={group.multiplier}
+            onValueChange={(value) =>
+              onChange({ ...group, multiplier: String(value) })
+            }
+            className='w-32'
+            placeholder='1.0'
+          />
+        )}
         <span className='text-muted-foreground text-xs'>
           {t('Final cost = base × multiplier when conditions match')}
         </span>
@@ -1147,6 +1154,7 @@ export const TieredPricingEditor = memo(function TieredPricingEditor({
   onRequestRuleExprChange,
 }: TieredPricingEditorProps) {
   const { t } = useTranslation()
+  const demoMode = useDemoMode()
   const [visualDocument, setVisualDocument] =
     useState<VisualBillingDocument | null>(() =>
       parseTierEditorDocument(currentExpr)
@@ -1323,9 +1331,16 @@ export const TieredPricingEditor = memo(function TieredPricingEditor({
             onChange={handleDocumentChange}
           />
         )}
-        {editorMode === 'raw' && (
-          <RawExprEditor exprString={rawExpr} onChange={handleRawChange} />
-        )}
+        {editorMode === 'raw' &&
+          (demoMode ? (
+            <Textarea
+              value={DEMO_MODE_MASK}
+              aria-label={t('Billing expression')}
+              disabled
+            />
+          ) : (
+            <RawExprEditor exprString={rawExpr} onChange={handleRawChange} />
+          ))}
         {invalidDraft && (
           <p role='alert' className='text-destructive text-sm'>
             {t(
@@ -1395,16 +1410,18 @@ export const TieredPricingEditor = memo(function TieredPricingEditor({
         )}
       </div>
 
-      <CostEstimator
-        modelName={modelName}
-        effectiveExpr={effectiveExpr}
-        fullExpr={
-          editorMode === 'raw'
-            ? rawExpr
-            : combineBillingExpr(effectiveExpr, ruleExpr)
-        }
-        currency={currency}
-      />
+      {!demoMode && (
+        <CostEstimator
+          modelName={modelName}
+          effectiveExpr={effectiveExpr}
+          fullExpr={
+            editorMode === 'raw'
+              ? rawExpr
+              : combineBillingExpr(effectiveExpr, ruleExpr)
+          }
+          currency={currency}
+        />
+      )}
     </div>
   )
 })

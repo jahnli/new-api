@@ -98,6 +98,7 @@ function ModelMutateLayout(props: {
   open: boolean
   onOpenChange: (open: boolean) => void
   presentation: ModelMutatePresentation
+  isPricing: boolean
   title: ReactNode
   description: ReactNode
   tabs?: ReactNode
@@ -112,6 +113,11 @@ function ModelMutateLayout(props: {
         title={props.title}
         description={props.description}
         contentClassName='w-[60vw] max-w-[60vw] sm:max-w-[60vw]'
+        contentHeight={props.isPricing ? 'min(75dvh, 800px)' : 'auto'}
+        bodyContainerClassName={props.isPricing ? 'overflow-hidden' : undefined}
+        bodyClassName={
+          props.isPricing ? 'flex h-full min-h-0 flex-col' : undefined
+        }
         footer={props.footer}
         footerClassName='flex-wrap'
       >
@@ -215,12 +221,6 @@ function ModelMutateContent(props: ModelMutateDrawerProps) {
   const savedModel = modelQuery.data ?? currentRow
 
   useEffect(() => {
-    if (!props.open) {
-      form.reset(MODEL_FORM_DEFAULT_VALUES)
-      setCreatedModel(null)
-      loadedKey.current = ''
-      return
-    }
     const key = currentRow?.id
       ? `metadata:${currentRow.id}`
       : `channel:${currentRow?.model_name ?? ''}`
@@ -234,7 +234,7 @@ function ModelMutateContent(props: ModelMutateDrawerProps) {
           }
     )
     loadedKey.current = key
-  }, [props.open, currentRow, isEditing, modelQuery.data, form])
+  }, [currentRow, isEditing, modelQuery.data, form])
 
   const save = useMutation({
     meta: { errorToast: false },
@@ -299,9 +299,11 @@ function ModelMutateContent(props: ModelMutateDrawerProps) {
   }
   const presentation = props.presentation ?? 'drawer'
   const title = hasModelName ? currentRow?.model_name : t('Create Model')
+  const dialogDescription =
+    section === 'pricing' ? t('Pricing') : t('Model metadata')
   const description =
     presentation === 'dialog'
-      ? t('Model metadata')
+      ? dialogDescription
       : t(
           'Manage metadata, pricing, and channel connections. Each section saves separately.'
         )
@@ -374,6 +376,7 @@ function ModelMutateContent(props: ModelMutateDrawerProps) {
         open={props.open}
         onOpenChange={close}
         presentation={presentation}
+        isPricing={section === 'pricing'}
         title={title}
         description={description}
         tabs={presentation === 'drawer' ? tabs : undefined}

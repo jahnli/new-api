@@ -42,6 +42,8 @@ import {
   generateTaskExprFromConfig,
 } from '@/features/pricing/lib/task-expr'
 import { PluginIcon } from '@/features/task-plugins/components/plugin-icon'
+import { useDemoMode } from '@/hooks/use-demo-mode'
+import { DEMO_MODE_MASK } from '@/lib/demo-mode'
 
 import { SettingsSwitchField } from '../components/settings-form-layout'
 import { TaskUsagePricingEditor } from './task-usage-pricing-editor'
@@ -69,6 +71,7 @@ type TaskPluginPricingEditorProps = {
 
 export function TaskPluginPricingEditor(props: TaskPluginPricingEditorProps) {
   const { t } = useTranslation()
+  const demoMode = useDemoMode()
   const id = useId()
   const [otherOpen, setOtherOpen] = useState(false)
   const [removed, setRemoved] = useState<Record<string, number>>({})
@@ -346,7 +349,7 @@ export function TaskPluginPricingEditor(props: TaskPluginPricingEditorProps) {
               {separate && (
                 <>
                   <code className='bg-muted/30 block max-h-40 overflow-auto rounded-md border p-3 text-xs break-all whitespace-pre-wrap'>
-                    {props.expressions[key]}
+                    {demoMode ? DEMO_MODE_MASK : props.expressions[key]}
                   </code>
                   <Button
                     type='button'
@@ -537,7 +540,7 @@ export function TaskPluginPricingEditor(props: TaskPluginPricingEditorProps) {
                 </div>
               ) : (
                 <code className='bg-muted/30 block max-h-40 overflow-auto rounded-md border p-3 text-xs break-all whitespace-pre-wrap'>
-                  {expression}
+                  {demoMode ? DEMO_MODE_MASK : expression}
                 </code>
               ))}
           </TabsContent>

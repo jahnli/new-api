@@ -9,7 +9,9 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { useDemoMode } from '@/hooks/use-demo-mode'
 
+import { BillingInput } from '../components/billing-input'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 const OPTION_KEY = 'tool_price_setting.prices'
@@ -118,8 +120,10 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
   defaultValue,
 }: ToolPriceSettingsProps) {
   const { t } = useTranslation()
+  const demoMode = useDemoMode()
   const updateOption = useUpdateOption()
-  const [editMode, setEditMode] = useState<'visual' | 'json'>('visual')
+  const [selectedMode, setEditMode] = useState<'visual' | 'json'>('visual')
+  const editMode = demoMode ? 'visual' : selectedMode
   const [rows, setRows] = useState<ToolPriceRow[]>([])
   const [jsonText, setJsonText] = useState('')
   const [jsonError, setJsonError] = useState('')
@@ -268,11 +272,21 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
         <div className='flex flex-wrap items-center gap-2'>
           {editMode === 'visual' ? (
             <>
-              <Button variant='outline' size='sm' onClick={addRow}>
+              <Button
+                variant='outline'
+                size='sm'
+                disabled={demoMode}
+                onClick={addRow}
+              >
                 <Plus className='mr-2 h-4 w-4' />
                 {t('Add')}
               </Button>
-              <Button variant='ghost' size='sm' onClick={resetToDefault}>
+              <Button
+                variant='ghost'
+                size='sm'
+                disabled={demoMode}
+                onClick={resetToDefault}
+              >
                 {t('Restore defaults')}
               </Button>
             </>
@@ -282,13 +296,23 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
                 <Copy className='mr-2 h-4 w-4' />
                 {t('Copy')}
               </Button>
-              <Button variant='ghost' size='sm' onClick={resetToDefault}>
+              <Button
+                variant='ghost'
+                size='sm'
+                disabled={demoMode}
+                onClick={resetToDefault}
+              >
                 {t('Restore defaults')}
               </Button>
             </>
           )}
         </div>
-        <Button variant='outline' size='sm' onClick={toggleEditMode}>
+        <Button
+          variant='outline'
+          size='sm'
+          disabled={demoMode}
+          onClick={toggleEditMode}
+        >
           {editMode === 'visual' ? (
             <>
               <Code2 className='mr-2 h-4 w-4' />
@@ -315,6 +339,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
               header: t('Tool identifier'),
               cell: (row) => (
                 <Input
+                  disabled={demoMode}
                   value={row.key}
                   placeholder='web_search_preview:gpt-4o*'
                   onChange={(e) => updateRow(row.id, 'key', e.target.value)}
@@ -329,7 +354,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
                 const isInvalid = invalidRowIds.has(row.id)
                 return (
                   <Field data-invalid={isInvalid}>
-                    <Input
+                    <BillingInput
                       type='number'
                       min={0}
                       step={0.0001}
@@ -358,6 +383,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
                 <Button
                   variant='ghost'
                   size='icon'
+                  disabled={demoMode}
                   onClick={() => removeRow(row.id)}
                   aria-label={t('Delete')}
                 >
@@ -383,6 +409,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
         <Button
           onClick={handleSave}
           disabled={
+            demoMode ||
             updateOption.isPending ||
             invalidRowIds.size > 0 ||
             (editMode === 'json' && !!jsonError)

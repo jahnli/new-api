@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { BillingInput } from '@/features/system-settings/components/billing-input'
 import { DEFAULT_CURRENCY_CONFIG } from '@/stores/system-config-store'
 
 import { FormDirtyIndicator } from '../components/form-dirty-indicator'
@@ -148,7 +149,7 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
                   <FormItem>
                     <FormLabel>{t('Quota Per Unit')}</FormLabel>
                     <FormControl>
-                      <Input
+                      <BillingInput
                         type='number'
                         step='0.01'
                         value={field.value as number}
@@ -223,7 +224,7 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
                         : t('USD Exchange Rate')}
                     </FormLabel>
                     <FormControl>
-                      <Input
+                      <BillingInput
                         type='number'
                         step='0.01'
                         {...safeNumberFieldProps(field)}
@@ -274,7 +275,7 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
                     <FormItem>
                       <FormLabel>{t('Units per USD')}</FormLabel>
                       <FormControl>
-                        <Input
+                        <BillingInput
                           type='number'
                           step='0.01'
                           value={field.value ?? ''}

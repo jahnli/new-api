@@ -52,6 +52,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
+import { useDemoMode } from '@/hooks/use-demo-mode'
 
 import {
   SettingsForm,
@@ -89,8 +90,10 @@ export const GroupRatioForm = memo(function GroupRatioForm({
   isSaving,
 }: GroupRatioFormProps) {
   const { t } = useTranslation()
+  const demoMode = useDemoMode()
   const values = useWatch({ control: form.control })
-  const [editMode, setEditMode] = useState<'visual' | 'json'>('visual')
+  const [selectedMode, setEditMode] = useState<'visual' | 'json'>('visual')
+  const editMode = demoMode ? 'visual' : selectedMode
   const [guideOpen, setGuideOpen] = useState(false)
   const [section, setSection] = useState<GroupSettingsSection>('pricing')
 
@@ -129,7 +132,12 @@ export const GroupRatioForm = memo(function GroupRatioForm({
             <HelpCircle className='mr-2 h-4 w-4' />
             {t('Usage guide')}
           </Button>
-          <Button variant='outline' size='sm' onClick={toggleEditMode}>
+          <Button
+            variant='outline'
+            size='sm'
+            disabled={demoMode}
+            onClick={toggleEditMode}
+          >
             {editMode === 'visual' ? (
               <>
                 <Code2 className='mr-2 h-4 w-4' />
@@ -159,7 +167,7 @@ export const GroupRatioForm = memo(function GroupRatioForm({
                 requestAnimationFrame(() => form.setFocus('MaxTokenAutoGroups'))
               }
             })}
-            disabled={isSaving}
+            disabled={demoMode || isSaving}
           >
             {isSaving ? t('Saving...') : t('Save group settings')}
           </Button>

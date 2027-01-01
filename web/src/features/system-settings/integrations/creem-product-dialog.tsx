@@ -25,7 +25,9 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import type { CreemProduct } from '@/features/wallet/types'
+import { useDemoMode } from '@/hooks/use-demo-mode'
 
+import { BillingInput } from '../components/billing-input'
 import { safeNumberFieldProps } from '../utils/numeric-field'
 
 const creemProductDialogSchema = z.object({
@@ -57,6 +59,7 @@ export function CreemProductDialog({
   editData,
 }: CreemProductDialogProps) {
   const { t } = useTranslation()
+  const demoMode = useDemoMode()
   const isEditMode = !!editData
 
   const form = useForm<CreemProductDialogFormValues>({
@@ -115,7 +118,11 @@ export function CreemProductDialog({
           >
             {t('Cancel')}
           </Button>
-          <Button type='submit' form={CREEM_PRODUCT_FORM_ID}>
+          <Button
+            disabled={demoMode}
+            type='submit'
+            form={CREEM_PRODUCT_FORM_ID}
+          >
             {isEditMode ? t('Update') : t('Add')}
           </Button>
         </>
@@ -124,7 +131,11 @@ export function CreemProductDialog({
       <Form {...form}>
         <form
           id={CREEM_PRODUCT_FORM_ID}
-          onSubmit={form.handleSubmit(handleSubmit)}
+          onSubmit={
+            demoMode
+              ? (event) => event.preventDefault()
+              : form.handleSubmit(handleSubmit)
+          }
           className='space-y-4'
         >
           <FormField
@@ -204,7 +215,7 @@ export function CreemProductDialog({
                 <FormItem>
                   <FormLabel>{t('Price')}</FormLabel>
                   <FormControl>
-                    <Input
+                    <BillingInput
                       type='number'
                       step='0.01'
                       min={0.01}
@@ -225,7 +236,7 @@ export function CreemProductDialog({
               <FormItem>
                 <FormLabel>{t('Quota')}</FormLabel>
                 <FormControl>
-                  <Input
+                  <BillingInput
                     type='number'
                     min={1}
                     placeholder={t('e.g., 500000')}

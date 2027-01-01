@@ -38,6 +38,7 @@ import {
 import { modelPricingDisplay } from '@/features/model-pricing/pricing'
 import { ModelPriceCell } from '@/features/pricing/components/model-price-cell'
 import { withPluginPricing } from '@/features/pricing/lib/plugin-pricing'
+import { DEMO_MODE_MASK } from '@/lib/demo-mode'
 import { formatTimestampToDate } from '@/lib/format'
 import { getLobeIcon } from '@/lib/lobe-icon'
 
@@ -59,7 +60,7 @@ export function useModelsColumns(
 ): ColumnDef<Model>[] {
   const { t } = useTranslation()
   const canPrice = useCanEditModelPricing()
-  const { setCurrentRow, setOpen } = useModels()
+  const { setCurrentRow, setOpen, demoMode } = useModels()
   const vendorMap = useMemo(
     () => new Map(vendors.map((vendor) => [vendor.id, vendor])),
     [vendors]
@@ -169,7 +170,7 @@ export function useModelsColumns(
               </span>
             )
           }
-          if (pricingState) {
+          if (!demoMode && pricingState) {
             return (
               <span className='text-muted-foreground text-xs'>
                 {pricingState === 'error'
@@ -198,38 +199,42 @@ export function useModelsColumns(
                 setOpen('price-model')
               }}
             >
-              <span className='grid w-full min-w-0 gap-2'>
-                <span className='min-w-0'>
-                  {!!overrides?.length && (
-                    <span className='text-muted-foreground block text-xs'>
-                      {t('Default price')}
-                    </span>
-                  )}
-                  <ModelPriceCell
-                    model={model}
-                    options={{ tokenUnit: 'M' }}
-                    showExpression={false}
-                  />
-                </span>
-                {overrides?.map((variant) => (
-                  <span key={variant.plugin_key} className='min-w-0'>
-                    <span className='text-muted-foreground block truncate text-xs'>
-                      {variant.plugin_name || variant.plugin_key}
-                    </span>
+              {demoMode ? (
+                DEMO_MODE_MASK
+              ) : (
+                <span className='grid w-full min-w-0 gap-2'>
+                  <span className='min-w-0'>
+                    {!!overrides?.length && (
+                      <span className='text-muted-foreground block text-xs'>
+                        {t('Default price')}
+                      </span>
+                    )}
                     <ModelPriceCell
-                      model={withPluginPricing(model, {
-                        plugin_key: variant.plugin_key,
-                        plugin_name: variant.plugin_name,
-                        billing_expr: variant.effective,
-                        billing_usage_schema: variant.usage_schema,
-                        billing_usage_examples: variant.usage_examples,
-                      })}
+                      model={model}
                       options={{ tokenUnit: 'M' }}
                       showExpression={false}
                     />
                   </span>
-                ))}
-              </span>
+                  {overrides?.map((variant) => (
+                    <span key={variant.plugin_key} className='min-w-0'>
+                      <span className='text-muted-foreground block truncate text-xs'>
+                        {variant.plugin_name || variant.plugin_key}
+                      </span>
+                      <ModelPriceCell
+                        model={withPluginPricing(model, {
+                          plugin_key: variant.plugin_key,
+                          plugin_name: variant.plugin_name,
+                          billing_expr: variant.effective,
+                          billing_usage_schema: variant.usage_schema,
+                          billing_usage_examples: variant.usage_examples,
+                        })}
+                        options={{ tokenUnit: 'M' }}
+                        showExpression={false}
+                      />
+                    </span>
+                  ))}
+                </span>
+              )}
             </Button>
           )
         },
@@ -410,5 +415,14 @@ export function useModelsColumns(
         meta: { mobileHidden: true },
       },
     ]
-  }, [t, canPrice, vendorMap, priceMap, pricingState, setCurrentRow, setOpen])
+  }, [
+    t,
+    canPrice,
+    demoMode,
+    vendorMap,
+    priceMap,
+    pricingState,
+    setCurrentRow,
+    setOpen,
+  ])
 }

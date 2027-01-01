@@ -10,6 +10,8 @@ import {
   formatCreemPrice,
   formatQuotaShort,
 } from '@/features/wallet/lib/format'
+import { useDemoMode } from '@/hooks/use-demo-mode'
+import { DEMO_MODE_MASK } from '@/lib/demo-mode'
 
 import { safeJsonParseWithValidation } from '../utils/json-parser'
 import { isArray } from '../utils/json-validators'
@@ -28,6 +30,7 @@ export function CreemProductsVisualEditor({
   onChange,
 }: CreemProductsVisualEditorProps) {
   const { t } = useTranslation()
+  const demoMode = useDemoMode()
   const [searchText, setSearchText] = useState('')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editData, setEditData] = useState<CreemProductData | null>(null)
@@ -139,6 +142,7 @@ export function CreemProductsVisualEditor({
           />
         </div>
         <Button
+          disabled={demoMode}
           type='button'
           onClick={(e) => {
             e.preventDefault()
@@ -186,7 +190,9 @@ export function CreemProductsVisualEditor({
                 header: t('Price'),
                 cell: (product) => (
                   <span className='font-mono text-sm'>
-                    {formatCreemPrice(product.price, product.currency)}
+                    {demoMode
+                      ? DEMO_MODE_MASK
+                      : formatCreemPrice(product.price, product.currency)}
                   </span>
                 ),
               },
@@ -195,7 +201,9 @@ export function CreemProductsVisualEditor({
                 header: t('Quota'),
                 cell: (product) => (
                   <span className='font-mono text-sm'>
-                    {formatQuotaShort(product.quota)}
+                    {demoMode
+                      ? DEMO_MODE_MASK
+                      : formatQuotaShort(product.quota)}
                   </span>
                 ),
               },
@@ -206,6 +214,7 @@ export function CreemProductsVisualEditor({
                 cellClassName: 'text-right',
                 cell: (product) => (
                   <StaticRowActions
+                    deleteDisabled={demoMode}
                     editLabel={t('Edit')}
                     deleteLabel={t('Delete')}
                     menuLabel={t('Open menu')}
@@ -242,6 +251,7 @@ export function CreemProductsVisualEditor({
                       <Pencil className='h-4 w-4' />
                     </Button>
                     <Button
+                      disabled={demoMode}
                       type='button'
                       variant='ghost'
                       size='sm'
@@ -261,7 +271,9 @@ export function CreemProductsVisualEditor({
                       {t('Price')}:
                     </span>
                     <span className='font-mono'>
-                      {formatCreemPrice(product.price, product.currency)}
+                      {demoMode
+                        ? DEMO_MODE_MASK
+                        : formatCreemPrice(product.price, product.currency)}
                     </span>
                   </div>
                   <div className='flex items-center gap-2'>
@@ -269,7 +281,9 @@ export function CreemProductsVisualEditor({
                       {t('Quota')}:
                     </span>
                     <span className='font-mono'>
-                      {formatQuotaShort(product.quota)}
+                      {demoMode
+                        ? DEMO_MODE_MASK
+                        : formatQuotaShort(product.quota)}
                     </span>
                   </div>
                 </div>

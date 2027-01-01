@@ -89,6 +89,8 @@ import {
 } from '@/features/pricing/lib/task-expr'
 import type { BillingUsageSchema } from '@/features/pricing/types'
 import { useDebounce } from '@/hooks/use-debounce'
+import { useDemoMode } from '@/hooks/use-demo-mode'
+import { DEMO_MODE_MASK } from '@/lib/demo-mode'
 import { handleServerError } from '@/lib/handle-server-error'
 import { cn } from '@/lib/utils'
 import { usePricingCurrencyPreference } from '@/stores/pricing-preferences-store'
@@ -213,6 +215,7 @@ export const ModelPricingEditorPanel = forwardRef<
   ref
 ) {
   const { t } = useTranslation()
+  const demoMode = useDemoMode()
   const promptPriceId = useId()
   const formElementRef = useRef<HTMLFormElement>(null)
   const currencyConfig = useSystemConfigStore((state) => state.config.currency)
@@ -274,7 +277,7 @@ export const ModelPricingEditorPanel = forwardRef<
   const initialBillingExpr =
     editData?.billingExpr ||
     (initialPricingMode === 'tiered_expr' ? DEFAULT_TOKEN_BILLING_EXPR : '')
-  const { models: pricingModels } = usePricingData()
+  const { models: pricingModels } = usePricingData(!demoMode)
 
   const form = useForm<ModelPricingFormValues>({
     resolver: zodResolver(createModelPricingSchema(t)),
@@ -405,7 +408,11 @@ export const ModelPricingEditorPanel = forwardRef<
   )
 
   let previewRequest = ''
-  if ((pricingMode === 'per-token' || scoped) && watchedValues.name.trim()) {
+  if (
+    !demoMode &&
+    (pricingMode === 'per-token' || scoped) &&
+    watchedValues.name.trim()
+  ) {
     try {
       previewRequest = JSON.stringify({
         model_name: watchedValues.name.trim(),
@@ -931,7 +938,7 @@ export const ModelPricingEditorPanel = forwardRef<
       />
     )
 
-  const showActions = Boolean(onSave)
+  const showActions = !demoMode && Boolean(onSave)
 
   return (
     <div
@@ -1104,6 +1111,7 @@ export const ModelPricingEditorPanel = forwardRef<
                             type='button'
                             className='w-full sm:w-auto'
                             disabled={
+                              demoMode ||
                               conversion.isPending ||
                               Boolean(billingExpr.trim())
                             }
@@ -1321,17 +1329,21 @@ export const ModelPricingEditorPanel = forwardRef<
                     </div>
                   </div>
                   <div className='divide-y'>
-                    {pricingMode === 'per-token' && !effectivePreview && (
-                      <p
-                        className='text-muted-foreground px-3 py-2 text-xs'
-                        role='status'
-                      >
-                        {pricePreview.isError
-                          ? t('Failed to load model pricing')
-                          : t('Loading...')}
-                      </p>
-                    )}
-                    {(pricingMode !== 'per-token' || effectivePreview) &&
+                    {!demoMode &&
+                      pricingMode === 'per-token' &&
+                      !effectivePreview && (
+                        <p
+                          className='text-muted-foreground px-3 py-2 text-xs'
+                          role='status'
+                        >
+                          {pricePreview.isError
+                            ? t('Failed to load model pricing')
+                            : t('Loading...')}
+                        </p>
+                      )}
+                    {(demoMode ||
+                      pricingMode !== 'per-token' ||
+                      effectivePreview) &&
                       previewRows.map((row) => (
                         <div key={row.key} className='grid gap-1 px-3 py-2.5'>
                           <span className='text-muted-foreground text-xs'>
@@ -1345,7 +1357,7 @@ export const ModelPricingEditorPanel = forwardRef<
                                 : 'truncate'
                             )}
                           >
-                            {row.value}
+                            {demoMode ? DEMO_MODE_MASK : row.value}
                           </span>
                         </div>
                       ))}
@@ -1376,7 +1388,7 @@ export const ModelPricingEditorPanel = forwardRef<
           )}
         </form>
       </Form>
-      {conversionPreview && (
+      {!demoMode && conversionPreview && (
         <PricingConversionDialog
           preview={conversionPreview}
           currency={currency}
