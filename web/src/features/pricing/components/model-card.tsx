@@ -32,7 +32,7 @@ import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import '@/styles/model-card.css'
 
-import { DEFAULT_TOKEN_UNIT } from '../constants'
+import { DEFAULT_TOKEN_UNIT, FILTER_ALL } from '../constants'
 import { useBillingTime } from '../hooks/use-billing-time'
 import {
   getCardExamplePrice,
@@ -87,7 +87,10 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   const showGroups = props.showGroups ?? true
   const showEndpoints = props.showEndpoints ?? true
   // Prices summarise the model-level price when ordinary requests pay it.
-  const model = useMemo(() => withBasePricing(props.model), [props.model])
+  const model = useMemo(
+    () => withBasePricing(props.model, props.selectedGroup),
+    [props.model, props.selectedGroup]
+  )
   const isTokenBased = isTokenBasedModel(model)
   const tokenUnitLabel = tokenUnit === 'K' ? '1K' : '1M'
   const tags = parseTags(props.model.tags)
@@ -108,6 +111,8 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       showRechargePrice,
       priceRate,
       usdExchangeRate,
+      useProviderGroups:
+        !props.selectedGroup || props.selectedGroup === FILTER_ALL,
       groupRatioMultiplier: getDynamicDisplayGroupRatio(
         model,
         props.selectedGroup
@@ -248,7 +253,9 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   } else if (isUnconfiguredTaskUsage) {
     priceSummary = (
       <span className='text-muted-foreground col-span-full'>
-        {t('Usage-based billing · price not configured')}
+        {model.price_unavailable
+          ? t('No available price')
+          : t('Usage-based billing · price not configured')}
       </span>
     )
   } else if (isTokenBased) {
@@ -391,7 +398,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           {props.model.is_recommended ? (
             <div className='flex min-w-0 items-center justify-between gap-3'>
               <ModelBillingModeBadge
-                model={props.model}
+                model={model}
                 appearance='caption'
                 className='shrink-0'
               />
@@ -415,7 +422,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
               )}
             </div>
           ) : (
-            <ModelBillingModeBadge model={props.model} appearance='caption' />
+            <ModelBillingModeBadge model={model} appearance='caption' />
           )}
           {dynamicSummary?.providerCount && (
             <span className='text-muted-foreground text-xs break-words'>

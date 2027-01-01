@@ -101,20 +101,17 @@ describe('log cost display', () => {
     expect(screen.queryByText('Subscription')).not.toBeInTheDocument()
   })
 
-  test.each(['wallet', 'subscription'])(
-    'hides the %s icon when subscriptions are unavailable',
-    (source) => {
-      renderCost({
-        quota: 5000,
-        other: { billing_source: source },
-        showBillingSource: false,
-      })
-
-      expect(screen.getByText('$0.01')).toBeVisible()
-      expect(screen.queryByText('Wallet')).not.toBeInTheDocument()
-      expect(screen.queryByRole('img')).not.toBeInTheDocument()
-    }
-  )
+  test('hides the wallet icon when subscriptions are unavailable', () => {
+    const rendered = renderCost({
+      quota: 5000,
+      other: { billing_source: 'wallet' },
+      showBillingSource: false,
+    })
+    expect(rendered.container.querySelector('.tabular-nums')).toHaveTextContent(
+      '$0.01'
+    )
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+  })
 
   test('keeps legacy cost visible without inventing a funding source', () => {
     const rendered = renderCost({ quota: 5000, other: null })
@@ -127,18 +124,23 @@ describe('log cost display', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
 
-  test('keeps the subscription deduction when its source icon is hidden', () => {
-    renderCost({
+  test('keeps the subscription deduction and source even without an active plan', () => {
+    const rendered = renderCost({
       quota: 5000,
       other: { billing_source: 'subscription', subscription_consumed: 12500 },
       showBillingSource: false,
     })
 
-    expect(screen.getByText('$0.025')).toBeVisible()
-    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    expect(rendered.container.querySelector('.tabular-nums')).toHaveTextContent(
+      '$0.025'
+    )
+    expect(screen.getByRole('img', { name: 'Subscription' })).toBeVisible()
+    expect(
+      screen.queryByRole('img', { name: 'Wallet' })
+    ).not.toBeInTheDocument()
   })
 
-  test('keeps a large amount unabridged in a single-line cost bubble', () => {
+  test('keeps a large amount unabridged in a wrapping cost bubble', () => {
     const rendered = renderCost({
       quota: 2147483647,
       other: { billing_source: 'subscription' },
@@ -149,7 +151,7 @@ describe('log cost display', () => {
     expect(amount).toBeVisible()
     expect(amount).toHaveTextContent('$4,294.9673')
     expect(amount).toHaveClass('border', 'rounded-md', 'tabular-nums')
-    expect(amount?.querySelector('.whitespace-nowrap')).toBeVisible()
+    expect(amount?.querySelector('.whitespace-normal')).toBeVisible()
     expect(rendered.container.firstElementChild).toHaveClass('inline-flex')
     expect(rendered.container.firstElementChild).not.toHaveClass('flex-col')
     expect(screen.getByRole('img', { name: 'Subscription' })).toBeVisible()

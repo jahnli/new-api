@@ -20,13 +20,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { Row } from '@tanstack/react-table'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useEffect } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 
 import type { User } from '../../types'
 import { DataTableRowActions } from '../data-table-row-actions'
-import { UsersProvider } from '../users-provider'
+import { UsersDeleteDialog } from '../users-delete-dialog'
+import { UsersProvider, useUsers } from '../users-provider'
 
 const target: User = {
   id: 2,
@@ -76,6 +78,17 @@ function mockVerification(scope: string, proofToken: string) {
   }
 }
 
+function OpenDeleteDialog() {
+  const users = useUsers()
+  useEffect(() => {
+    users.setCurrentRow(target)
+    users.setOpen('delete')
+    // The harness only seeds provider state once on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return null
+}
+
 function renderInProvider(children: React.ReactNode) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -98,6 +111,60 @@ async function completeTwoFactorVerification() {
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+})
+
+it('deleting a user sends the request only with a single-use proof for that user', async () => {
+  const proof = mockVerification('admin.user.delete', 'delete-proof')
+  const post = vi.spyOn(api, 'post').mockImplementation(async (url) => {
+    if (url === '/api/verify') return proof
+    if (url === '/api/user/2/delete') return { data: { success: true } }
+    throw new Error(`Unexpected POST ${url}`)
+  })
+  renderInProvider(
+    <>
+      <OpenDeleteDialog />
+      <UsersDeleteDialog />
+    </>
+  )
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+  await screen.findByLabelText('Authenticator code or backup code')
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  expect(post).not.toHaveBeenCalled()
+  await completeTwoFactorVerification()
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith(
+      '/api/user/2/delete',
+      undefined,
+      expect.objectContaining({
+        headers: { 'X-Security-Proof': 'delete-proof' },
+        singleUseAuthorization: true,
+      })
+    )
+  )
+  expect(post).toHaveBeenCalledWith(
+    '/api/verify',
+    expect.objectContaining({
+      scope: 'admin.user.delete',
+      context: { user_id: 2 },
+    }),
+    expect.anything()
+  )
+})
+
+it('cancelling verification leaves the user untouched and returns to the confirmation', async () => {
+  mockVerification('admin.user.delete', 'delete-proof')
+  const post = vi.spyOn(api, 'post')
+  renderInProvider(
+    <>
+      <OpenDeleteDialog />
+      <UsersDeleteDialog />
+    </>
+  )
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+  await screen.findByLabelText('Authenticator code or backup code')
+  await userEvent.keyboard('{Escape}')
+  await screen.findByRole('alertdialog')
+  expect(post).not.toHaveBeenCalled()
 })
 
 it('disabling a user from the row menu binds the proof to the user and action', async () => {

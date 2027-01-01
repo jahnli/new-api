@@ -9,6 +9,7 @@ import {
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
+import { TextTooltip } from '@/components/text-tooltip'
 import { Button } from '@/components/ui/button'
 
 type SettingsPageContextValue = {
@@ -86,6 +87,7 @@ type SettingsPageFormActionsProps = {
   onReset?: () => void
   isSaving?: boolean
   isSaveDisabled?: boolean
+  saveDisabledReason?: string
   isResetDisabled?: boolean
   saveLabel?: string
   savingLabel?: string
@@ -120,16 +122,26 @@ export function SettingsPageFormActions(props: SettingsPageFormActionsProps) {
           <span>{t(props.resetLabel ?? 'Reset')}</span>
         </Button>
       )}
-      <Button
-        ref={props.saveButtonRef}
-        type='button'
-        size='sm'
-        onClick={props.onSave}
-        disabled={props.isSaving || props.isSaveDisabled}
+      <TextTooltip
+        content={
+          props.isSaveDisabled && props.saveDisabledReason
+            ? t(props.saveDisabledReason)
+            : null
+        }
       >
-        <Save data-icon='inline-start' />
-        <span>{t(saveLabel)}</span>
-      </Button>
+        <span className='inline-flex'>
+          <Button
+            ref={props.saveButtonRef}
+            type='button'
+            size='sm'
+            onClick={props.onSave}
+            disabled={props.isSaving || props.isSaveDisabled}
+          >
+            <Save data-icon='inline-start' />
+            <span>{t(saveLabel)}</span>
+          </Button>
+        </span>
+      </TextTooltip>
     </>
   )
 

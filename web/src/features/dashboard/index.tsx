@@ -46,13 +46,13 @@ import {
   DASHBOARD_DEFAULT_SECTION,
   DASHBOARD_SECTION_IDS,
 } from './section-registry'
-import type { DashboardFilters, QuotaDataItem } from './types'
+import type { DashboardFilters, UserChartsFilters } from './types'
 
 const route = getRouteApi('/_authenticated/dashboard/$section')
 
-const LazyLogStatCards = lazy(() =>
-  import('./components/models/log-stat-cards').then((m) => ({
-    default: m.LogStatCards,
+const LazyUserCharts = lazy(() =>
+  import('./components/users/user-charts').then((m) => ({
+    default: m.UserCharts,
   }))
 )
 
@@ -74,45 +74,9 @@ const LazyFlowCharts = lazy(() =>
   }))
 )
 
-const LOG_STAT_CARD_FALLBACK_ITEMS = [
-  'token-used',
-  'total-cost',
-  'average-price',
-  'request-count',
-  'cache-read',
-  'cache-write',
-  'average-rpm',
-  'average-tpm',
-]
-
 const PERFORMANCE_FALLBACK_METRICS = ['status', 'latency', 'success-rate']
 
 const PERFORMANCE_FALLBACK_BADGES = ['bucket-count', 'sample-count']
-
-function LogStatCardsFallback() {
-  return (
-    <div className='overflow-hidden rounded-lg border'>
-      <div className='divide-border/60 grid min-w-0 grid-cols-2 divide-x divide-y sm:grid-cols-4'>
-        {LOG_STAT_CARD_FALLBACK_ITEMS.map((fallbackItem) => (
-          <div
-            key={fallbackItem}
-            className='min-w-0 px-3 py-2 sm:px-5 sm:py-5 xl:px-6'
-          >
-            <div className='flex items-center gap-1.5 sm:gap-2'>
-              <Skeleton className='size-4 rounded-sm sm:size-7 sm:rounded-md' />
-              <Skeleton className='h-4 w-16' />
-            </div>
-            <Skeleton className='mt-1 h-5 w-16 sm:mt-2 sm:h-7 sm:w-20' />
-            <Skeleton className='mt-1 hidden h-3.5 w-28 md:block' />
-          </div>
-        ))}
-      </div>
-      <div className='border-t px-3 py-2'>
-        <Skeleton className='h-4 w-full max-w-md' />
-      </div>
-    </div>
-  )
-}
 
 function ModelChartsFallback() {
   return (
@@ -171,8 +135,12 @@ export function Dashboard() {
   const activeSection = (params.section ??
     DASHBOARD_DEFAULT_SECTION) as DashboardSectionId
 
-  const [modelData, setModelData] = useState<QuotaDataItem[]>([])
-  const [dataLoading, setDataLoading] = useState(false)
+  const [analysis, setAnalysis] = useState('users')
+  const [userFilters, setUserFilters] = useState<UserChartsFilters>({
+    timeGranularity: DEFAULT_TIME_GRANULARITY,
+    selectedRange: 1,
+    topUserLimit: 10,
+  })
   const [modelFilters, setModelFilters] = useState<DashboardFilters>(() =>
     buildDefaultDashboardFilters(DEFAULT_DASHBOARD_CHART_PREFERENCES)
   )
@@ -226,14 +194,6 @@ export function Dashboard() {
     setModelFilters(defaultFilters)
   }, [])
 
-  const handleDataUpdate = useCallback(
-    (data: QuotaDataItem[], loading: boolean) => {
-      setModelData(data)
-      setDataLoading(loading)
-    },
-    []
-  )
-
   const meta = SECTION_META[activeSection] ?? SECTION_META.overview
   const isAdmin = Boolean(userRole && userRole >= ROLE.ADMIN)
   const isSuperAdmin = Boolean(userRole && userRole >= ROLE.SUPER_ADMIN)
@@ -260,15 +220,16 @@ export function Dashboard() {
         onChange={handleDashboardTimeRangeChange}
         className='h-8 w-full shrink-0 sm:w-max'
       />
-      {isSuperAdmin && (
-        <Input
-          value={draftModelFilters.username ?? ''}
-          onChange={handleDashboardUsernameChange}
-          placeholder={t('User Name')}
-          aria-label={t('User Name')}
-          className='h-8 w-full sm:w-44'
-        />
-      )}
+      {isSuperAdmin &&
+        !(activeSection === 'models' && analysis === 'users') && (
+          <Input
+            value={draftModelFilters.username ?? ''}
+            onChange={handleDashboardUsernameChange}
+            placeholder={t('User Name')}
+            aria-label={t('User Name')}
+            className='h-8 w-full sm:w-44'
+          />
+        )}
       <Select
         items={TIME_GRANULARITY_OPTIONS.map((option) => ({
           value: option.value,
@@ -379,14 +340,6 @@ export function Dashboard() {
           </div>
           {activeSection === 'models' && (
             <>
-              <FadeIn>
-                <Suspense fallback={<LogStatCardsFallback />}>
-                  <LazyLogStatCards
-                    filters={modelFilters}
-                    onDataUpdate={handleDataUpdate}
-                  />
-                </Suspense>
-              </FadeIn>
               {isAdmin && (
                 <FadeIn delay={0.05}>
                   <Suspense fallback={<PerformanceOverviewFallback />}>
@@ -396,18 +349,34 @@ export function Dashboard() {
               )}
               <FadeIn delay={0.15}>
                 <Suspense fallback={<ModelChartsFallback />}>
-                  <LazyModelCharts
-                    data={modelData}
-                    filters={modelFilters}
-                    loading={dataLoading}
-                    canViewUserConsumption={isAdmin}
-                    defaultChartTab={
-                      DEFAULT_DASHBOARD_CHART_PREFERENCES.modelAnalyticsChart
-                    }
-                    timeGranularity={
-                      modelFilters.time_granularity || DEFAULT_TIME_GRANULARITY
-                    }
-                  />
+                  {isAdmin && (
+                    <Tabs
+                      value={analysis}
+                      onValueChange={setAnalysis}
+                      className='mb-3'
+                    >
+                      <TabsList aria-label={t('Model Call Analytics')}>
+                        <TabsTrigger value='users'>
+                          {t('User Consumption')}
+                        </TabsTrigger>
+                        <TabsTrigger value='models'>
+                          {t('Model Call Analytics')}
+                        </TabsTrigger>
+                      </TabsList>
+                    </Tabs>
+                  )}
+                  {isAdmin && analysis === 'users' ? (
+                    <LazyUserCharts
+                      filters={userFilters}
+                      onFiltersChange={setUserFilters}
+                      sharedFilters={modelFilters}
+                    />
+                  ) : (
+                    <LazyModelCharts
+                      filters={modelFilters}
+                      preferences={DEFAULT_DASHBOARD_CHART_PREFERENCES}
+                    />
+                  )}
                 </Suspense>
               </FadeIn>
             </>

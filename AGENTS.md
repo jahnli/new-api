@@ -127,6 +127,12 @@ web/           — 前端（React 19、Rsbuild、Base UI、Tailwind）
 
 在 `relaykit/` 内，请使用 `relaykit/relayconvert/kitutil/json.go` 提供的 `kitutil.*`，绝不使用宿主模块的 `common`；在 `pluginkit/` 内使用 `pluginkit/json.go` 的封装函数。直接调用编码器只允许出现在 codec 实现内部。
 
+**请求路径与上游地址：**
+
+- 根模块生成上游 URL、重定向目标或 RequestURI 时，使用 `common.RequestRelativeURL` 仅保留单斜杠开头的转义路径和可选查询串。不得使用 URL.String()、URL.RequestURI() 或原始 RequestURI 拼接转发地址。原始 RequestURI 仅可用于脱敏诊断。
+- 拼接基础 URL 与请求路径时使用 `common.JoinBaseURLAndRequestPath` 或调用它的 `relaycommon.GetFullRequestURL`，不得直接拼接客户端路径。
+- 路由及前缀匹配使用 Gin 解码后的 `c.Request.URL.Path`，单个参数使用 `c.Query` 或 `c.Request.URL.Query()`。
+
 **数据库兼容性：** 所有数据库代码必须同时兼容 SQLite、MySQL >= 5.7.8 和 PostgreSQL >= 9.6。
 
 - 任何可能影响数据库行为的改动，在工作完成前都必须经过验证。这包括 ORM/数据库驱动依赖变更、连接/DSN/协议或预处理语句配置、模型与 GORM 标签、迁移与 `AutoMigrate`、约束与索引、`Scanner`/`Valuer`/序列化器行为、裸 SQL、事务和行锁。
@@ -155,6 +161,7 @@ web/           — 前端（React 19、Rsbuild、Base UI、Tailwind）
 **JavaScript 任务插件（强制）：**
 
 - 在实现、修改或审查 JavaScript 任务插件或其宿主 API/运行时之前，必须先阅读 [Task Plugin API v1](pluginkit/v1.md)，包括其中的描述撰写与翻译约定。变更插件契约时，还要同步检查 `pluginkit/v1.schema.json` 与 `pluginkit/v1.d.ts` 保持一致。
+- 优先通过提供商、任务或请求插件复用现有宿主机制。已有 allowedHosts、baseUrl、channelConfig、session、credential、分组路由或兼容的自动行为足够时，不新增内置渠道、专用控制器、持久化实体、清单声明或开关。仅在插件无法安全解决具体安全、协议或兼容问题时，最小化扩展通用契约，保持 apiVersion 1 向后兼容。
 - `usageSchema` 与 `usageProfiles[].schema` 中的数值计费字段，其 `description` 必须写明**计费对象 + 单价**，因为它会作为 UI 上价格输入项的标签。例如 `image_count` 使用 `Image generation unit price` / `图片生成单价`，而不是 `Generated image count` / `生成图片张数`；`seconds` 使用 `Video generation unit price` / `视频生成单价`。字段值仍是使用量，不是价格。
 - 单位写入 `unit`。协议限制、用量来源、默认值、估算与结算细节放在代码注释或技术文档中。描述必须简短、各语言间等价、不含具体价格数字、结尾不带标点。动作、布尔与其他枚举条件的措辞遵循 API 文档的单独规则。
 - 完成插件工作前显式复核元数据措辞。上述属于撰写要求：编译通过、schema 校验通过或测试通过都不能证明描述符合要求。

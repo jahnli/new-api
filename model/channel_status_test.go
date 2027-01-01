@@ -3,6 +3,8 @@ package model
 import (
 	"os"
 	"path/filepath"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
@@ -194,7 +196,12 @@ func TestSaveStatusStateFromSingleKeySnapshotPreservesUnownedColumns(t *testing.
 		"status_reason": "manual operation",
 		"status_time":   int64(1234),
 	})
-	require.NoError(t, stale.saveStatusState())
+	written, err := UpdateChannelOtherInfo(stale.Id, func(channel *Channel) (map[string]any, error) {
+		channel.OtherInfo = stale.OtherInfo
+		return map[string]any{"status": stale.Status}, nil
+	})
+	require.NoError(t, err)
+	require.True(t, written)
 
 	var stored Channel
 	require.NoError(t, DB.First(&stored, channel.Id).Error)
@@ -207,4 +214,37 @@ func TestSaveStatusStateFromSingleKeySnapshotPreservesUnownedColumns(t *testing.
 	otherInfo := stored.GetOtherInfo()
 	assert.Equal(t, "manual operation", otherInfo["status_reason"])
 	assert.Equal(t, float64(1234), otherInfo["status_time"])
+}
+
+func writeAfterNextChannelRead(t *testing.T, channelID int, write func(stored *Channel) map[string]any) {
+	t.Helper()
+	var done atomic.Bool
+	require.NoError(t, DB.Callback().Query().After("gorm:query").Register("test:other_node_write", func(tx *gorm.DB) {
+		if !strings.HasSuffix(tx.Statement.Table, "channels") || !done.CompareAndSwap(false, true) {
+			return
+		}
+		var stored Channel
+		require.NoError(t, DB.First(&stored, "id = ?", channelID).Error)
+		require.NoError(t, DB.Model(&Channel{}).Where("id = ?", channelID).Updates(write(&stored)).Error)
+	}))
+	t.Cleanup(func() { _ = DB.Callback().Query().Remove("test:other_node_write") })
+}
+
+func TestRecoverAutoDisabledChannelKeepsConcurrentManualDisable(t *testing.T) {
+	setupChannelStatusTest(t)
+	common.MemoryCacheEnabled = true
+	channel := Channel{Name: "recovery", Key: "fixture-key", Status: common.ChannelStatusAutoDisabled, Models: "test-model", Group: "default"}
+	require.NoError(t, channel.Insert())
+	InitChannelCache()
+	// Another node changes just the status between the probe's read and write.
+	writeAfterNextChannelRead(t, channel.Id, func(*Channel) map[string]any {
+		return map[string]any{"status": common.ChannelStatusManuallyDisabled}
+	})
+	assert.False(t, RecoverAutoDisabledChannel(channel.Id, "fixture-key"))
+	stored, err := GetChannelById(channel.Id, true)
+	require.NoError(t, err)
+	assert.Equal(t, common.ChannelStatusManuallyDisabled, stored.Status)
+	cached, err := CacheGetChannel(channel.Id)
+	require.NoError(t, err)
+	assert.NotEqual(t, common.ChannelStatusEnabled, cached.Status)
 }

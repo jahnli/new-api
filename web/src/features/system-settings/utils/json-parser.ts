@@ -22,7 +22,7 @@ interface JsonErrorPosition {
   position?: number
 }
 
-function extractErrorPosition(
+export function extractJsonErrorPosition(
   error: unknown,
   jsonString: string
 ): JsonErrorPosition {
@@ -55,10 +55,10 @@ function getLineAndColumn(
   text: string,
   position: number
 ): { line: number; column: number } {
-  const lines = text.substring(0, position).split('\n')
+  const lines = text.slice(0, position).split('\n')
   return {
     line: lines.length,
-    column: (lines.at(-1) ?? '').length + 1,
+    column: (lines.at(-1)?.length ?? 0) + 1,
   }
 }
 
@@ -68,7 +68,7 @@ function formatErrorDescription(
 ): string | undefined {
   if (!(error instanceof Error)) return undefined
 
-  const position = extractErrorPosition(error, jsonString)
+  const position = extractJsonErrorPosition(error, jsonString)
   const message = error.message
 
   // Check if it's a "missing comma" type error

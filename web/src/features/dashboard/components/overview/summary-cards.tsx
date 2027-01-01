@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import { ErrorState } from '@/components/error-state'
 import { LoadingState } from '@/components/loading-state'
 import { getUserQuotaDates } from '@/features/dashboard/api'
+import { dashboardTimeRange } from '@/features/dashboard/lib/stats'
 import {
   getPublicPlans,
   getSelfSubscriptionFull,
@@ -12,7 +13,6 @@ import type { SubscriptionPlan } from '@/features/subscriptions/types'
 import { useStatus } from '@/hooks/use-status'
 import dayjs from '@/lib/dayjs'
 import { requireServerSuccess } from '@/lib/server-error-message'
-import { computeTimeRange } from '@/lib/time'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { SubscriptionSummary } from './subscription-summary'
@@ -62,7 +62,7 @@ export function SummaryCards() {
   const user = useAuthStore((state) => state.auth.user)
   const { loading } = useStatus()
 
-  const summaryTimeRange = useMemo(() => computeTimeRange(1), [])
+  const summaryTimeRange = useMemo(() => dashboardTimeRange(1), [])
   const remainQuota = Number(user?.quota ?? 0)
 
   const usageTrendQuery = useQuery({

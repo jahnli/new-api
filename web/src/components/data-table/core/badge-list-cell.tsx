@@ -38,6 +38,10 @@ interface BadgeListCellProps {
   tooltipClassName?: string
   expandable?: boolean
   expandLabel?: string
+  /** Replace the inline preview with a single summary trigger. */
+  summary?: React.ReactElement
+  /** Skip table header alignment when used outside a table. */
+  alignToHeader?: boolean
 }
 
 /**
@@ -51,42 +55,40 @@ export function BadgeListCell({
   tooltipClassName,
   expandable = false,
   expandLabel,
+  summary,
+  alignToHeader = true,
 }: BadgeListCellProps) {
   const { t } = useTranslation()
-  if (items.length === 0) {
+  if (items.length === 0 && !summary) {
     return <span className='text-muted-foreground text-xs'>-</span>
   }
 
   const showTooltip = items.length > max
 
-  if (!showTooltip) {
-    return (
-      <div className='-ml-1.5 max-w-full'>
-        <StatusBadgeList items={items} max={max} renderItem={(item) => item} />
-      </div>
-    )
-  }
-
-  if (expandable && showTooltip) {
+  if (summary || (expandable && showTooltip)) {
     return (
       <div className='flex min-w-0 items-center gap-1'>
-        <StatusBadgeList
-          items={items.slice(0, max)}
-          max={max}
-          renderItem={(item) => item}
-        />
+        {!summary && (
+          <StatusBadgeList
+            items={items.slice(0, max)}
+            max={max}
+            renderItem={(item) => item}
+          />
+        )}
         <Popover>
           <PopoverTrigger
             render={
-              <Button
-                variant='ghost'
-                size='sm'
-                className='h-6 shrink-0 px-1'
-                aria-label={expandLabel ?? t('Show all tags')}
-              />
+              summary ?? (
+                <Button
+                  variant='ghost'
+                  size='sm'
+                  className='h-6 shrink-0 px-1'
+                  aria-label={expandLabel ?? t('Show all tags')}
+                />
+              )
             }
           >
-            +{items.length - max}
+            {summary ? undefined : `+${items.length - max}`}
           </PopoverTrigger>
           <PopoverContent className='max-h-64 overflow-auto'>
             <div className='flex flex-wrap gap-2'>{items}</div>
@@ -96,10 +98,23 @@ export function BadgeListCell({
     )
   }
 
+  if (!showTooltip) {
+    return (
+      <div className={alignToHeader ? '-ml-1.5 max-w-full' : 'max-w-full'}>
+        <StatusBadgeList items={items} max={max} renderItem={(item) => item} />
+      </div>
+    )
+  }
+
   return (
     <Tooltip>
       <TooltipTrigger
-        render={<div tabIndex={0} className='-ml-1.5 max-w-full' />}
+        render={
+          <div
+            tabIndex={0}
+            className={alignToHeader ? '-ml-1.5 max-w-full' : 'max-w-full'}
+          />
+        }
       >
         <StatusBadgeList items={items} max={max} renderItem={(item) => item} />
       </TooltipTrigger>

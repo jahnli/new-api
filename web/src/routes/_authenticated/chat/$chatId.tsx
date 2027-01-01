@@ -135,13 +135,27 @@ function ChatRouteComponent() {
     )
   }
 
+  // External clients need their own origin for storage and media access.
+  // Never grant that permission to a script running on the console's origin.
+  const sandbox =
+    'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads'
+  let external = false
+  try {
+    const url = new URL(iframeSrc)
+    external =
+      ['https:', 'http:'].includes(url.protocol) &&
+      url.origin !== window.location.origin
+  } catch {
+    // Keep malformed presets isolated.
+  }
+
   return (
     <iframe
       src={iframeSrc}
       key={iframeSrc}
+      sandbox={external ? `${sandbox} allow-same-origin` : sandbox}
       className='h-full w-full border-0'
       allow='camera; microphone'
-      sandbox='allow-downloads allow-forms allow-popups allow-popups-to-escape-sandbox allow-scripts'
       title={`Chat preset: ${preset.name}`}
     />
   )

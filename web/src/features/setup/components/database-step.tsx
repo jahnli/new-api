@@ -59,7 +59,7 @@ export function DatabaseStep({ status }: DatabaseStepProps) {
           | Record<string, unknown>
           | undefined)
       : undefined
-  const isElectron = Boolean(electronApi?.isElectron)
+  const isElectron = Boolean(electronApi?.isElectron && electronApi.version)
   const electronDataDir = electronApi?.dataDir as string | undefined
 
   return (

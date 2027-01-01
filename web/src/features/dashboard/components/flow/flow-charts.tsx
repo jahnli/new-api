@@ -3,16 +3,13 @@ import { useQuery } from '@tanstack/react-query'
 import { VChart } from '@visactor/react-vchart'
 import type { EventParamsDefinition, IVChart } from '@visactor/vchart'
 import {
-  Activity,
   ChevronRight,
   CircleAlert,
   EyeOff,
   GitBranch,
-  Hash,
   Info,
   Loader2,
   Route,
-  WalletCards,
 } from 'lucide-react'
 import {
   Fragment,
@@ -43,10 +40,12 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { getFlowQuotaDates } from '@/features/dashboard/api'
+import { useUsageMetrics } from '@/features/dashboard/hooks/use-dashboard-config'
 import {
   buildDashboardFlowData,
   buildFlowSankeySpec,
   buildQueryParams,
+  dashboardTimeRange,
   flowNodeFilterFromSankeyDatum,
   flowSankeyDatumValue,
   getDefaultDays,
@@ -67,34 +66,23 @@ import type {
   FlowRole,
 } from '@/features/dashboard/types'
 import { useExternalMode } from '@/hooks/use-external-mode'
-import { formatQuota } from '@/lib/format'
+import { toIntlLocale } from '@/i18n/languages'
+import { formatLogQuota, formatNumber, formatQuota } from '@/lib/format'
 import { ROLE } from '@/lib/roles'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { useThemeColor } from '@/lib/theme-color'
-import { computeTimeRange } from '@/lib/time'
 import { useChartTheme } from '@/lib/use-chart-theme'
 import { cn } from '@/lib/utils'
 import { VCHART_OPTION } from '@/lib/vchart'
 import { useAuthStore } from '@/stores/auth-store'
 
+import { LogStatCards } from '../models/log-stat-cards'
 import { FlowNodeFilterControl } from './flow-node-filter'
 
 interface FlowChartsProps {
   filters?: DashboardFilters
   // When false, sensitive node labels are masked in the rendered Sankey.
   sensitiveVisible?: boolean
-}
-
-const FLOW_METRIC_OPTIONS = [
-  { value: 'quota', labelKey: 'By quota', icon: WalletCards },
-  { value: 'tokens', labelKey: 'By tokens', icon: Hash },
-  { value: 'requests', labelKey: 'By requests', icon: Activity },
-] as const
-
-const FLOW_METRIC_LABEL_KEYS: Record<FlowMetric, string> = {
-  quota: 'Quota',
-  tokens: 'Tokens',
-  requests: 'Requests',
 }
 
 const FLOW_TOP_LIMIT_OPTIONS = [10, 20, 50, 100] as const
@@ -231,14 +219,10 @@ function toggleSelectedNodeFilter(
     : [...filters, filter]
 }
 
-function formatFlowMetricNumber(value: number): string {
-  return Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(
-    value
-  )
-}
-
 export function FlowCharts(props: FlowChartsProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const metrics = useUsageMetrics()
   const { resolvedTheme, themeReady } = useChartTheme()
   const textColor = useThemeColor('--foreground')
   const chartInstanceRef = useRef<IVChart | null>(null)
@@ -312,16 +296,11 @@ export function FlowCharts(props: FlowChartsProps) {
 
   const timeRange = useMemo(
     () =>
-      computeTimeRange(
+      dashboardTimeRange(
         getDefaultDays(props.filters?.time_granularity),
-        props.filters?.start_timestamp,
-        props.filters?.end_timestamp
+        props.filters
       ),
-    [
-      props.filters?.end_timestamp,
-      props.filters?.start_timestamp,
-      props.filters?.time_granularity,
-    ]
+    [props.filters]
   )
   const flowQueryParams = useMemo(
     () => buildQueryParams(timeRange, props.filters),
@@ -334,7 +313,14 @@ export function FlowCharts(props: FlowChartsProps) {
     isError,
     isLoading,
   } = useQuery({
-    queryKey: ['dashboard', 'flow', flowQueryParams, flowRole, canViewGroups],
+    queryKey: [
+      'dashboard',
+      'flow',
+      user?.id,
+      flowQueryParams,
+      flowRole,
+      canViewGroups,
+    ],
     queryFn: async () =>
       requireServerSuccess(await getFlowQuotaDates(flowQueryParams, isAdmin)),
     select: (res) =>
@@ -343,6 +329,11 @@ export function FlowCharts(props: FlowChartsProps) {
   })
 
   const maskSensitive = props.sensitiveVisible === false
+  let scope = isAdmin ? t('All users') : t('Personal')
+  if (isAdmin && props.filters?.username) {
+    scope = maskSensitive ? t('User') : props.filters.username
+  }
+  if (selectedNodes.length || selectedUsers.length) scope = t('Filtered usage')
   const flowData = useMemo(
     () =>
       buildDashboardFlowData(isLoading ? [] : (flowRows ?? []), metric, {
@@ -374,6 +365,12 @@ export function FlowCharts(props: FlowChartsProps) {
       t,
     ]
   )
+  const metricLabel = metrics[metric].title
+  const formatNodeMetricValue = useCallback(
+    (value: number) =>
+      metric === 'quota' ? formatQuota(value) : formatNumber(value, locale),
+    [metric, locale]
+  )
   const userFilterOptions = useMemo(
     () =>
       flowData.filterOptions.users.map((user) => ({
@@ -394,12 +391,6 @@ export function FlowCharts(props: FlowChartsProps) {
     () =>
       flowData.filterOptions.nodes.filter((option) => option.kind !== 'user'),
     [flowData.filterOptions.nodes]
-  )
-  const metricLabel = t(FLOW_METRIC_LABEL_KEYS[metric])
-  const formatNodeMetricValue = useCallback(
-    (value: number) =>
-      metric === 'quota' ? formatQuota(value) : formatFlowMetricNumber(value),
-    [metric]
   )
   // Explicit filters (the chips/dropdown control) narrow the rows that feed the
   // chart. They are intentionally independent from the click-to-highlight state
@@ -461,16 +452,20 @@ export function FlowCharts(props: FlowChartsProps) {
       buildFlowSankeySpec(
         flowData.flow,
         chartTitle,
-        formatQuota,
+        formatLogQuota,
         {
           quota: t('Quota'),
           tokens: t('Tokens'),
           requests: t('Requests'),
+          cacheRead: t('Cache Read'),
+          cacheWrite: t('Cache Write'),
+          cacheRate: t('Cache rate'),
           share: t('Share'),
         },
-        textColor
+        textColor,
+        locale
       ),
-    [chartTitle, flowData.flow, t, textColor]
+    [chartTitle, flowData.flow, t, textColor, locale]
   )
   const chartTheme = resolvedTheme === 'dark' ? 'dark' : 'light'
   const chartKey = [
@@ -542,53 +537,17 @@ export function FlowCharts(props: FlowChartsProps) {
 
   return (
     <div className='flex flex-col gap-3'>
+      {!isLoading && !isError && (
+        <LogStatCards
+          scope={scope}
+          totals={flowData.summary}
+          range={timeRange}
+          metric={metric}
+          onMetricChange={setMetric}
+        />
+      )}
       <div className='flex flex-col gap-2 xl:flex-row xl:items-end xl:justify-between'>
         <div className='flex min-w-0 flex-wrap items-end gap-2'>
-          <div className='flex min-w-0 flex-col gap-1.5'>
-            <div className='flex items-center gap-1.5'>
-              <span className='text-muted-foreground text-xs font-medium'>
-                {t('Flow width metric')}
-              </span>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <button
-                      type='button'
-                      className='text-muted-foreground/60 hover:text-foreground flex size-5 shrink-0 items-center justify-center rounded-md'
-                      aria-label={t('Flow width metric')}
-                    />
-                  }
-                >
-                  <Info className='size-3.5' />
-                </TooltipTrigger>
-                <TooltipContent className='max-w-[14rem]'>
-                  {t('Choose how flow widths are calculated.')}
-                </TooltipContent>
-              </Tooltip>
-            </div>
-            <Tabs
-              value={metric}
-              onValueChange={(value) => setMetric(value as FlowMetric)}
-              className='shrink-0'
-            >
-              <TabsList aria-label={t('Flow width metric')}>
-                {FLOW_METRIC_OPTIONS.map((option) => {
-                  const Icon = option.icon
-                  return (
-                    <TabsTrigger
-                      key={option.value}
-                      value={option.value}
-                      className='gap-1.5 px-2.5 text-xs'
-                    >
-                      <Icon data-icon='inline-start' aria-hidden='true' />
-                      {t(option.labelKey)}
-                    </TabsTrigger>
-                  )
-                })}
-              </TabsList>
-            </Tabs>
-          </div>
-
           <div className='flex min-w-0 flex-col gap-1.5'>
             <span className='text-muted-foreground text-xs font-medium'>
               {t('Display limit')}
@@ -598,7 +557,10 @@ export function FlowCharts(props: FlowChartsProps) {
               onValueChange={(value) => setTopNodeLimit(Number(value))}
               className='shrink-0'
             >
-              <TabsList aria-label={t('Display limit')}>
+              <TabsList
+                className='rounded-3xl *:rounded-3xl'
+                aria-label={t('Display limit')}
+              >
                 {FLOW_TOP_LIMIT_OPTIONS.map((limit) => (
                   <TabsTrigger
                     key={limit}
@@ -623,7 +585,10 @@ export function FlowCharts(props: FlowChartsProps) {
               }
               className='shrink-0'
             >
-              <TabsList aria-label={t('Overflow items')}>
+              <TabsList
+                className='rounded-3xl *:rounded-3xl'
+                aria-label={t('Overflow items')}
+              >
                 {FLOW_OVERFLOW_MODE_OPTIONS.map((option) => (
                   <TabsTrigger
                     key={option.value}
@@ -661,7 +626,9 @@ export function FlowCharts(props: FlowChartsProps) {
                 emptyText={t('No users')}
                 maxVisibleChips={2}
                 renderSelectedSummary={(values) =>
-                  compactFlowSelectionLabel(values.length)
+                  values.length
+                    ? `${t('Users')} · ${compactFlowSelectionLabel(values.length)}`
+                    : t('All users')
                 }
               />
             </div>
@@ -672,13 +639,20 @@ export function FlowCharts(props: FlowChartsProps) {
         </div>
       </div>
 
-      <div className='overflow-hidden rounded-lg border'>
+      <div className='overflow-hidden rounded-[min(1.5rem,var(--radius)*2.5)] border'>
         <div className='flex w-full flex-col gap-2 border-b px-3 py-2 sm:px-5 sm:py-3 lg:flex-row lg:items-center lg:justify-between'>
           <div className='flex min-w-0 items-center gap-2'>
             <IconBadge tone='info' size='sm'>
               <GitBranch />
             </IconBadge>
-            <div className='text-sm font-semibold'>{chartTitle}</div>
+            <div>
+              <div className='text-sm font-semibold'>
+                {t('Flow width metric')} · {metricLabel}
+              </div>
+              <p className='text-muted-foreground text-xs'>
+                {t('Only usage recorded with a group appears here.')}
+              </p>
+            </div>
           </div>
           <div className='flex min-w-0 items-center gap-1 overflow-x-auto pb-1 lg:justify-end lg:pb-0'>
             <Tooltip>

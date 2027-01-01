@@ -1,6 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Code2, Eye, ShieldAlert } from 'lucide-react'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Code2,
+  Eye,
+  Loader2,
+  ShieldAlert,
+} from 'lucide-react'
 import * as React from 'react'
 import { useForm, type Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -39,9 +46,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { getPaymentErrorTranslation } from '@/features/wallet/lib/payment'
 import { handleServerError } from '@/lib/handle-server-error'
+import { getServerErrorMessage } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
-import { confirmPaymentCompliance } from '../api'
+import { confirmPaymentCompliance, probeEpaySettings } from '../api'
 import {
   SettingsForm,
   SettingsSwitchContent,
@@ -50,6 +58,7 @@ import {
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
+import type { ProbeEpaySettingsRequest } from '../types'
 import { safeNumberFieldProps } from '../utils/numeric-field'
 import { AmountDiscountVisualEditor } from './amount-discount-visual-editor'
 import { AmountOptionsVisualEditor } from './amount-options-visual-editor'
@@ -191,13 +200,41 @@ type PaymentComplianceDefaults = {
   confirmedBy: number
 }
 
+type PaymentSettingsDefaultValues = PaymentBaseFormValues
+
 type PaymentSettingsSectionProps = {
-  defaultValues: PaymentBaseFormValues
+  defaultValues: PaymentSettingsDefaultValues
   waffoDefaultValues: WaffoSettingsValues
   waffoPancakeDefaultValues: WaffoPancakeSettingsValues
   waffoPancakeProvisionedStoreID?: string
   waffoPancakeProvisionedProductID?: string
   complianceDefaults: PaymentComplianceDefaults
+}
+
+const NON_EPAY_PAYMENT_TYPES = new Set(['stripe', 'creem', 'waffo_pancake'])
+
+function getFirstEpayPayMethod(
+  value: string
+): { type: string; minTopUp?: number } | null {
+  try {
+    const items = JSON.parse(value || '[]')
+    if (!Array.isArray(items)) return null
+    const found = items.find(
+      (item): item is { type: string; min_topup?: string | number } =>
+        Boolean(item?.type) &&
+        typeof item.type === 'string' &&
+        !NON_EPAY_PAYMENT_TYPES.has(item.type.trim().toLowerCase())
+    )
+    if (!found) return null
+    const minTopUp = Number(found.min_topup)
+    return {
+      type: found.type.trim(),
+      minTopUp:
+        Number.isFinite(minTopUp) && minTopUp > 0 ? minTopUp : undefined,
+    }
+  } catch {
+    return null
+  }
 }
 
 function parseWaffoPayMethods(value: string): PayMethod[] {
@@ -242,6 +279,13 @@ export function PaymentSettingsSection({
   const [creemProductsVisualMode, setCreemProductsVisualMode] =
     React.useState(true)
   const [showComplianceDialog, setShowComplianceDialog] = React.useState(false)
+  const [isProbingEpay, setIsProbingEpay] = React.useState(false)
+  const [verifiedEpayProbeSignature, setVerifiedEpayProbeSignature] =
+    React.useState<string | null>(null)
+  const [epayProbeError, setEpayProbeError] = React.useState<string | null>(
+    null
+  )
+  const epayProbeSerialRef = React.useRef(0)
   const [waffoPayMethods, setWaffoPayMethods] = React.useState<PayMethod[]>(
     () => parseWaffoPayMethods(waffoDefaultValues.WaffoPayMethods)
   )
@@ -740,8 +784,18 @@ export function PaymentSettingsSection({
       return
     }
 
+    if (epayProbeBlocked) {
+      toast.error(t('Test the Epay payment link before saving'))
+      return
+    }
+
     for (const update of updates) {
       await updateOption.mutateAsync(update)
+    }
+    if (epayProbePayload?.epay_merchant_private_key) {
+      setVerifiedEpayProbeSignature(
+        JSON.stringify({ ...epayProbePayload, epay_merchant_private_key: '' })
+      )
     }
 
     if (!hasWaffoPancakeChanges) {
@@ -803,6 +857,80 @@ export function PaymentSettingsSection({
   }
 
   const currentFormValues = form.watch()
+  const currentPayAddress = removeTrailingSlash(currentFormValues.PayAddress)
+  const currentEpayId = currentFormValues.EpayId.trim()
+  const currentPlatformPublicKey =
+    currentFormValues.EpayPlatformPublicKey.trim()
+  const currentProbeMethod = getFirstEpayPayMethod(currentFormValues.PayMethods)
+  const epayProbePayload: ProbeEpaySettingsRequest | null =
+    currentFormValues.EpaySignType === 'RSA' &&
+    currentPayAddress &&
+    currentEpayId &&
+    currentPlatformPublicKey &&
+    currentProbeMethod
+      ? {
+          pay_address: currentPayAddress,
+          epay_id: currentEpayId,
+          epay_sign_type: currentFormValues.EpaySignType,
+          epay_merchant_private_key:
+            currentFormValues.EpayMerchantPrivateKey.trim(),
+          epay_platform_public_key: currentPlatformPublicKey,
+          custom_callback_address: removeTrailingSlash(
+            currentFormValues.CustomCallbackAddress
+          ),
+          payment_method: currentProbeMethod.type,
+          min_topup:
+            currentProbeMethod.minTopUp ?? Number(currentFormValues.MinTopUp),
+          price: Number(currentFormValues.Price),
+        }
+      : null
+  const epayProbeSignature = epayProbePayload
+    ? JSON.stringify(epayProbePayload)
+    : ''
+  const epayProbePassed = Boolean(
+    epayProbeSignature && verifiedEpayProbeSignature === epayProbeSignature
+  )
+  const epayProbeBlocked = Boolean(epayProbePayload) && !epayProbePassed
+
+  React.useEffect(() => {
+    setEpayProbeError(null)
+  }, [epayProbeSignature])
+
+  const handleProbeEpay = async () => {
+    if (!epayProbePayload || isProbingEpay) return
+    const serial = ++epayProbeSerialRef.current
+    const requestSignature = epayProbeSignature
+    setIsProbingEpay(true)
+    setEpayProbeError(null)
+    try {
+      const result = await probeEpaySettings(epayProbePayload)
+      if (serial !== epayProbeSerialRef.current) return
+      if (result?.success) {
+        setVerifiedEpayProbeSignature(requestSignature)
+        toast.success(t('Payment link probe passed'))
+        return
+      }
+      const message = getServerErrorMessage(
+        result,
+        t('Epay payment link probe failed')
+      )
+      setEpayProbeError(message)
+      handleServerError(result, message)
+    } catch (error) {
+      if (serial !== epayProbeSerialRef.current) return
+      const message = getServerErrorMessage(
+        error,
+        t('Epay payment link probe failed')
+      )
+      setEpayProbeError(message)
+      handleServerError(error, message)
+    } finally {
+      if (serial === epayProbeSerialRef.current) {
+        setIsProbingEpay(false)
+      }
+    }
+  }
+
   const waffoValues: WaffoSettingsValues = {
     WaffoEnabled: currentFormValues.WaffoEnabled,
     WaffoApiKey: currentFormValues.WaffoApiKey,
@@ -903,8 +1031,59 @@ export function PaymentSettingsSection({
           <SettingsPageFormActions
             onSave={form.handleSubmit(onSubmit)}
             isSaving={updateOption.isPending || isSubmitting}
+            isSaveDisabled={epayProbeBlocked || isProbingEpay}
+            saveDisabledReason={
+              epayProbeBlocked
+                ? 'Test the Epay payment link before saving'
+                : undefined
+            }
             saveLabel='Save all settings'
           />
+          {complianceConfirmed && epayProbePayload && (
+            <Alert
+              variant={
+                !epayProbePassed && epayProbeError ? 'destructive' : 'default'
+              }
+            >
+              {epayProbePassed ? (
+                <CheckCircle2 className='h-4 w-4 text-emerald-600 dark:text-emerald-400' />
+              ) : (
+                <AlertTriangle className='h-4 w-4' />
+              )}
+              <AlertTitle>
+                {epayProbePassed
+                  ? t('Payment link probe passed')
+                  : t('Epay payment link probe required')}
+              </AlertTitle>
+              <AlertDescription className='flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
+                <p className='min-w-0'>
+                  {epayProbePassed &&
+                    t('Payment link probe passed. You can now save settings.')}
+                  {!epayProbePassed &&
+                    (epayProbeError ??
+                      t(
+                        'Test the Epay payment link and ensure it succeeds before saving settings.'
+                      ))}
+                </p>
+                <Button
+                  type='button'
+                  size='sm'
+                  variant={epayProbePassed ? 'outline' : 'default'}
+                  className='shrink-0 self-start sm:self-center'
+                  onClick={handleProbeEpay}
+                  disabled={isProbingEpay}
+                >
+                  {isProbingEpay && (
+                    <Loader2
+                      className='animate-spin'
+                      data-icon='inline-start'
+                    />
+                  )}
+                  {isProbingEpay ? t('Probing...') : t('Test payment link')}
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
           <Tabs defaultValue='general' className='min-w-0'>
             <div className='overflow-x-auto pb-1'>
               <TabsList className='grid min-w-[44rem] grid-cols-6'>

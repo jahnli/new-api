@@ -119,10 +119,21 @@ func GetOptions(c *gin.Context) {
 		Key:   "CompletionRatioMeta",
 		Value: buildCompletionRatioMetaValue(optionValues),
 	})
+	monitor := operation_setting.ResolveMonitorSetting()
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
 		"data":    options,
+		"channel_monitor": gin.H{
+			"node_name":                 monitor.NodeName,
+			"auto_test_channel_enabled": monitor.AutoTestChannelEnabled,
+			"auto_test_channel_minutes": monitor.AutoTestChannelMinutes,
+			"channel_recovery_minutes":  monitor.ChannelRecoveryMinutes,
+			"channel_test_mode":         monitor.ChannelTestMode,
+			"channel_test_concurrency":  monitor.ChannelTestConcurrency,
+			"enabled_by":                monitor.EnabledBy,
+			"interval_by":               monitor.IntervalBy,
+		},
 	})
 }
 

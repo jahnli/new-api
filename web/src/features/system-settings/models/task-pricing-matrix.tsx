@@ -74,6 +74,7 @@ import { cn } from '@/lib/utils'
 const TASK_MATRIX_GROUP_THRESHOLD = 24
 
 type TaskPricingMatrixProps = {
+  unpriced?: boolean
   currency?: PricingCurrency
   rows: TaskMatrixRow[]
   usageSchema: BillingUsageSchema
@@ -166,6 +167,7 @@ function FillColumnPopover(props: FillColumnPopoverProps) {
 }
 
 type TaskMatrixTableProps = {
+  unpriced?: boolean
   currency?: PricingCurrency
   entries: IndexedTaskMatrixRow[]
   enumFields: [string, BillingUsageFieldSchema][]
@@ -301,7 +303,10 @@ function TaskMatrixTable(props: TaskMatrixTableProps) {
                     currency={props.currency}
                     min={0}
                     step={0.000001}
-                    value={entry.row.unitPrices[field] ?? 0}
+                    value={
+                      props.unpriced ? '' : (entry.row.unitPrices[field] ?? 0)
+                    }
+                    required={props.unpriced === false}
                     data-matrix-col={field}
                     data-matrix-row={entry.index}
                     aria-label={`${taskPriceLabel(usageSchema[field]?.description, t('Unit price: {{field}}', { field }), i18n.language)}: ${rowLabel}`}
@@ -507,7 +512,7 @@ export function TaskPricingMatrix(props: TaskPricingMatrixProps) {
 
   return (
     <div ref={containerRef} className='flex flex-col gap-3'>
-      {allRowsFree ? (
+      {allRowsFree && !props.unpriced ? (
         <Alert className='border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200'>
           <AlertTriangle aria-hidden='true' />
           <AlertDescription className='text-xs text-current'>
@@ -543,6 +548,7 @@ export function TaskPricingMatrix(props: TaskPricingMatrixProps) {
                 })
               }
               firstRow={firstRow}
+              unpriced={props.unpriced}
               allRowsFree={allRowsFree}
               matchedRowIndex={props.matchedRowIndex}
               onRowChange={props.onRowChange}
@@ -558,6 +564,7 @@ export function TaskPricingMatrix(props: TaskPricingMatrixProps) {
           enumFields={enumFields}
           numberFields={numberFields}
           firstRow={firstRow}
+          unpriced={props.unpriced}
           allRowsFree={allRowsFree}
           matchedRowIndex={props.matchedRowIndex}
           onRowChange={props.onRowChange}

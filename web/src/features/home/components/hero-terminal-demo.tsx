@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, type ReactNode } from 'react'
 
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 type AccentTone = 'emerald' | 'amber' | 'blue' | 'violet'
@@ -208,19 +209,20 @@ export function HeroTerminalDemo(props: HeroTerminalDemoProps) {
             const tone = ACCENT_CLASSES[item.accent]
             const isActive = index === activeIndex
             return (
-              <button
+              <Button
                 key={item.id}
                 type='button'
+                variant='ghost'
                 onClick={() => handleSelect(index)}
                 className={cn(
-                  'relative -mb-px flex items-center gap-1.5 border-b-2 px-2.5 py-2.5 text-[11px] font-medium tracking-wide transition-colors sm:px-3 sm:text-xs',
+                  'relative -mb-px h-auto rounded-none border-0 border-b-2 px-2.5 py-2.5 text-[11px] tracking-wide hover:bg-transparent sm:px-3 sm:text-xs dark:hover:bg-transparent',
                   isActive
                     ? `${tone.activeBorder} ${tone.activeText}`
                     : 'text-foreground/40 hover:text-foreground/70 border-transparent'
                 )}
               >
                 {item.label}
-              </button>
+              </Button>
             )
           })}
           <div className='ml-auto flex items-center gap-2 pr-2 sm:pr-3'>
@@ -388,7 +390,7 @@ function renderResponseLine(line: string, demo: ApiDemoConfig): ReactNode {
 
   if (matches.length === 0) return tokenize(line)
 
-  matches.forEach((match) => {
+  for (const match of matches) {
     const start = match.index ?? 0
     if (start > cursor) {
       segments.push(
@@ -420,7 +422,7 @@ function renderResponseLine(line: string, demo: ApiDemoConfig): ReactNode {
       segments.push(<Muted key={`ph-${start}`}>{placeholder}</Muted>)
     }
     cursor = start + placeholder.length
-  })
+  }
 
   if (cursor < line.length) {
     segments.push(<span key='tail'>{tokenize(line.slice(cursor))}</span>)
@@ -445,7 +447,7 @@ function tokenize(input: string): ReactNode {
   let cursor = 0
   const matches = [...input.matchAll(STRING_RE)]
 
-  matches.forEach((match) => {
+  for (const match of matches) {
     const start = match.index ?? 0
     if (start > cursor) {
       segments.push(
@@ -461,7 +463,7 @@ function tokenize(input: string): ReactNode {
       segments.push(<StringText key={`s-${start}`}>{text}</StringText>)
     }
     cursor = start + text.length
-  })
+  }
 
   if (cursor < input.length) {
     segments.push(<Muted key='tail'>{input.slice(cursor)}</Muted>)

@@ -33,6 +33,7 @@ import {
 } from '@/components/ui/select'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
+import { cn } from '@/lib/utils'
 
 import { CHANNEL_PRIORITY_GUIDE_KEYS } from '../constants'
 import type { useChannelPriorityOrder } from '../hooks/use-channel-priority-order'
@@ -188,7 +189,10 @@ export function ChannelPriorityModeToggle(props: {
           <Button
             type='button'
             variant='outline'
-            className='text-muted-foreground aria-pressed:border-primary/30 aria-pressed:bg-primary/10 aria-pressed:text-primary aria-pressed:hover:bg-primary/15'
+            className={cn(
+              'text-muted-foreground aria-pressed:border-primary/30 aria-pressed:bg-primary/10 aria-pressed:text-primary aria-pressed:hover:bg-primary/15',
+              props.viewMode === 'card' && 'max-sm:size-8 max-sm:px-0'
+            )}
             aria-pressed={props.active}
             disabled={!!props.reason}
             onClick={() => {
@@ -199,7 +203,13 @@ export function ChannelPriorityModeToggle(props: {
             }}
           >
             <GripVertical className='size-4' aria-hidden />
-            {props.active ? t('Finish reordering') : t('Drag mode')}
+            <span
+              className={
+                props.viewMode === 'card' ? 'max-sm:sr-only' : undefined
+              }
+            >
+              {props.active ? t('Finish reordering') : t('Drag mode')}
+            </span>
           </Button>
         </span>
       </TextTooltip>
@@ -214,6 +224,7 @@ export function ChannelPriorityModeToggle(props: {
 
 export function ChannelPriorityStatus(props: {
   order: ReturnType<typeof useChannelPriorityOrder>
+  cardReorder: boolean
 }) {
   const { t, i18n } = useTranslation()
   const order = props.order
@@ -245,6 +256,10 @@ export function ChannelPriorityStatus(props: {
     } else {
       message += ` · ${t('Release to insert a new priority tier')}`
     }
+  } else if (props.cardReorder && !order.undo?.changes.length) {
+    message = t(
+      'Drop on the left to insert before a card, on the right to insert after it, or in the center to join its tier.'
+    )
   } else if (order.active) {
     message = t(
       'Drop between tiers to change priority, or in the center to join a tier'
@@ -252,7 +267,12 @@ export function ChannelPriorityStatus(props: {
   }
   if (!message && !order.undo?.changes.length) return null
   return (
-    <div className='text-muted-foreground flex shrink-0 flex-wrap items-center justify-between gap-2 px-1 text-xs'>
+    <div
+      className={cn(
+        'text-muted-foreground flex shrink-0 flex-wrap items-center justify-between gap-2 px-1 text-xs',
+        props.cardReorder && 'min-h-7'
+      )}
+    >
       <span role='status' aria-live='polite'>
         {message || t('Channel priorities saved')}
       </span>

@@ -55,7 +55,7 @@ function ToolSurchargeMarker() {
         render={
           <Badge
             variant='warning'
-            className='h-5 min-w-5 cursor-help gap-0 rounded-full px-1'
+            className='h-5 min-w-5 cursor-help gap-0 px-1'
             role='img'
             aria-label={label}
             tabIndex={0}
@@ -136,7 +136,7 @@ export function LogCostDisplay(props: LogCostDisplayProps) {
             <TooltipTrigger
               render={
                 <span
-                  className='inline-flex shrink-0 cursor-help'
+                  className='inline-flex shrink-0 cursor-help items-center'
                   role='img'
                   aria-label={source}
                   tabIndex={0}

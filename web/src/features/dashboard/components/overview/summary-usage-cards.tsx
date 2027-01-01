@@ -11,7 +11,14 @@ import { TokenBreakdownTooltipContent } from '@/components/token-breakdown-toolt
 import { Button } from '@/components/ui/button'
 import { getUserQuotaDates } from '@/features/dashboard/api'
 import { useSummaryCardsConfig } from '@/features/dashboard/hooks/use-dashboard-config'
-import { calculateDashboardStats } from '@/features/dashboard/lib/stats'
+import {
+  calculateDashboardStats,
+  usageValues,
+  addUsage,
+  emptyUsage,
+  cacheRate,
+  formatCacheRate,
+} from '@/features/dashboard/lib/stats'
 import type { QuotaDataItem } from '@/features/dashboard/types'
 import { CompactDateTimeRangePicker } from '@/features/usage-logs/components/compact-date-time-range-picker'
 import { useStatus } from '@/hooks/use-status'
@@ -119,6 +126,13 @@ export function SummaryUsageCards() {
     () => calculateDashboardStats(usageQuery.data?.data ?? []),
     [usageQuery.data?.data]
   )
+  const inputCacheRate = useMemo(() => {
+    const totals = emptyUsage()
+    for (const row of usageQuery.data?.data ?? []) {
+      addUsage(totals, usageValues(row))
+    }
+    return cacheRate(totals)
+  }, [usageQuery.data])
   const sparklines = useMemo(
     () =>
       buildSummarySparklines(
@@ -166,6 +180,11 @@ export function SummaryUsageCards() {
       <div className='flex flex-wrap items-center justify-between gap-3'>
         <div className='flex items-center gap-1'>
           <h3 className='text-base font-semibold'>{t('Usage at a glance')}</h3>
+          {inputCacheRate != null && (
+            <span className='text-muted-foreground text-xs'>
+              {t('Cache rate')} {formatCacheRate(inputCacheRate, locale)}
+            </span>
+          )}
           <DescriptionTooltip
             description={t('Usage is aggregated hourly and may be delayed.')}
             icon={CircleHelp}

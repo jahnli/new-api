@@ -5,13 +5,10 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ErrorState } from '@/components/error-state'
+import { TextTooltip } from '@/components/text-tooltip'
 import { TokenBreakdownTooltipContent } from '@/components/token-breakdown-tooltip-content'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
 import { toIntlLocale } from '@/i18n/languages'
 import {
   formatBillingCurrencyFromUSD,
@@ -36,7 +33,7 @@ function StatBadge(props: {
 }) {
   return (
     <span className='border-border/60 bg-muted/25 inline-flex h-7 items-center gap-2 rounded-md border px-2.5 text-xs shadow-xs'>
-      <span className={cn('h-3.5 w-0.5 rounded-full', props.accent)} />
+      <span className={cn('h-3.5 w-0.5 rounded-xs', props.accent)} />
       <span className='text-muted-foreground'>{props.label}</span>
       <span className='text-foreground/85 font-mono font-semibold tabular-nums'>
         {props.value}
@@ -109,10 +106,10 @@ export function CommonLogsStats() {
     (stats?.uncached_input_tokens ?? 0) +
     cacheReadTokens +
     (stats?.cache_write_tokens ?? 0)
-  const tokenValue = `${new Intl.NumberFormat(locale, {
+  const tokenValue = `${formatNumber(totalTokens / 100_000_000, locale, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(totalTokens / 100_000_000)} ${t('100M')}`
+  })} ${t('100M')}`
   let averagePricePerMillionTokens = '-'
   if (!sensitiveVisible) {
     averagePricePerMillionTokens = '••••'
@@ -156,70 +153,93 @@ export function CommonLogsStats() {
     )
   }
 
-  if (isError && !stats) {
-    return <ErrorState className='min-h-24' onRetry={() => void refetch()} />
+  if (isError) {
+    return (
+      <ErrorState
+        title={t('Failed to query statistics')}
+        className='min-h-24'
+        onRetry={() => void refetch()}
+      />
+    )
   }
 
   return (
     <div className='flex flex-wrap items-center gap-2'>
-      <StatBadge
-        label={t('Usage')}
-        value={sensitiveVisible ? formatLogQuota(stats?.quota || 0) : '••••'}
-        accent='bg-sky-500/70'
-      />
-      <StatBadge
-        label={t('RPM')}
-        value={formatNumber(stats?.rpm || 0, locale)}
-        accent='bg-rose-500/65'
-      />
-      <StatBadge
-        label={t('TPM')}
-        value={formatNumber(stats?.tpm || 0, locale)}
-        accent='bg-slate-400/70'
-      />
-      {showTokenStats && (
-        <>
-          <Tooltip>
+      <div
+        role='group'
+        aria-label={t('Selected period')}
+        className='flex flex-wrap items-center gap-2'
+      >
+        <span className='text-muted-foreground text-xs'>
+          {t('Selected period')}
+        </span>
+        <StatBadge
+          label={t('Usage')}
+          value={sensitiveVisible ? formatLogQuota(stats?.quota || 0) : '••••'}
+          accent='bg-sky-500/70'
+        />
+        {showTokenStats && (
+          <>
             <StatBadge
               label={t('Tokens')}
               value={tokenValue}
               accent='bg-emerald-500/70'
               suffix={
-                <TooltipTrigger
-                  render={
-                    <button
-                      type='button'
-                      className='text-muted-foreground/70 hover:text-foreground shrink-0 transition-colors'
-                      aria-label={t('View details')}
+                <TextTooltip
+                  content={
+                    <TokenBreakdownTooltipContent
+                      totalTokens={totalTokens}
+                      inputTokens={stats?.uncached_input_tokens ?? 0}
+                      outputTokens={stats?.uncached_output_tokens ?? 0}
+                      cacheReadTokens={cacheReadTokens}
+                      cacheWriteTokens={stats?.cache_write_tokens ?? 0}
                     />
                   }
                 >
-                  <CircleAlert className='size-3 sm:size-3.5' />
-                </TooltipTrigger>
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    size='icon-xs'
+                    className='text-muted-foreground/70 hover:text-foreground size-4 shrink-0'
+                    aria-label={t('View details')}
+                  >
+                    <CircleAlert className='size-3 sm:size-3.5' />
+                  </Button>
+                </TextTooltip>
               }
             />
-            <TooltipContent>
-              <TokenBreakdownTooltipContent
-                totalTokens={totalTokens}
-                inputTokens={stats?.uncached_input_tokens ?? 0}
-                outputTokens={stats?.uncached_output_tokens ?? 0}
-                cacheReadTokens={cacheReadTokens}
-                cacheWriteTokens={stats?.cache_write_tokens ?? 0}
-              />
-            </TooltipContent>
-          </Tooltip>
-          <StatBadge
-            label={t('Unit Price')}
-            value={averagePricePerMillionTokens}
-            accent='bg-amber-500/70'
-          />
-          <StatBadge
-            label={t('Cache Hit Rate')}
-            value={sensitiveVisible ? cacheHitRate : '••••'}
-            accent='bg-indigo-500/70'
-          />
-        </>
-      )}
+            <StatBadge
+              label={t('Unit Price')}
+              value={averagePricePerMillionTokens}
+              accent='bg-amber-500/70'
+            />
+            <StatBadge
+              label={t('Cache Hit Rate')}
+              value={sensitiveVisible ? cacheHitRate : '••••'}
+              accent='bg-indigo-500/70'
+            />
+          </>
+        )}
+      </div>
+      <div
+        role='group'
+        aria-label={t('Last 60 seconds')}
+        className='flex flex-wrap items-center gap-2'
+      >
+        <span className='text-muted-foreground text-xs'>
+          {t('Last 60 seconds')}
+        </span>
+        <StatBadge
+          label={t('RPM')}
+          value={formatNumber(stats?.rpm, locale)}
+          accent='bg-rose-500/65'
+        />
+        <StatBadge
+          label={t('TPM')}
+          value={formatNumber(stats?.tpm, locale)}
+          accent='bg-slate-400/70'
+        />
+      </div>
     </div>
   )
 }

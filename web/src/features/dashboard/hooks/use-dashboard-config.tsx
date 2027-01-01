@@ -1,101 +1,59 @@
+import { useQuery } from '@tanstack/react-query'
 import {
-  Hash,
   Coins,
   DollarSign,
-  Layers,
   Download,
+  Hash,
+  Layers,
+  Percent,
   Upload,
-  Gauge,
-  Zap,
   type LucideIcon,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import type { IconBadgeTone } from '@/components/ui/icon-badge'
-import { safeDivide } from '@/features/dashboard/lib'
-import { calculateUnitPricePer100MTokens } from '@/lib/unit-price'
+import { getDashboardPerfMetricsSummary } from '@/features/performance-metrics/api'
+import { requireServerSuccess } from '@/lib/server-error-message'
 
-interface StatCardConfig {
-  key: string
-  title: string
-  description: string
-  icon: LucideIcon
-  iconTone: IconBadgeTone
-  getValue: (stat: Record<string, number>, days?: number) => number
+import type { AnalyticsMetric } from '../types'
+
+export function useUsageMetrics(): Record<
+  AnalyticsMetric,
+  {
+    title: string
+    icon: LucideIcon
+    tone: IconBadgeTone
+  }
+> {
+  const { t } = useTranslation()
+  return {
+    quota: { title: t('Total consumed'), icon: Coins, tone: 'success' },
+    requests: { title: t('Requests'), icon: Hash, tone: 'info' },
+    tokens: { title: t('Tokens'), icon: Layers, tone: 'chart-4' },
+    cacheRead: { title: t('Cache Read'), icon: Download, tone: 'chart-3' },
+    cacheWrite: { title: t('Cache Write'), icon: Upload, tone: 'chart-5' },
+    cacheRate: { title: t('Cache rate'), icon: Percent, tone: 'info' },
+  }
 }
 
-export function useModelStatCardsConfig(): StatCardConfig[] {
-  const { t } = useTranslation()
+const PERFORMANCE_WINDOW_HOURS = 24
+const TOP_MODEL_LIMIT = 6
 
-  return [
-    {
-      key: 'tokens',
-      title: t('Total Tokens'),
-      description: t('Statistical tokens'),
-      icon: Layers,
-      iconTone: 'chart-4',
-      getValue: (stat) => stat?.tpm ?? 0,
-    },
-    {
-      key: 'quota',
-      title: t('Total Cost'),
-      description: t('Statistical cost'),
-      icon: Coins,
-      iconTone: 'success',
-      getValue: (stat) => stat?.quota ?? 0,
-    },
-    {
-      key: 'avgPrice',
-      title: t('Unit Price'),
-      description: t('Unit price per 100M tokens'),
-      icon: DollarSign,
-      iconTone: 'warning',
-      getValue: (stat) =>
-        calculateUnitPricePer100MTokens(stat?.quota ?? 0, stat?.tpm ?? 0),
-    },
-    {
-      key: 'count',
-      title: t('Total Requests'),
-      description: t('Statistical count'),
-      icon: Hash,
-      iconTone: 'info',
-      getValue: (stat) => stat?.rpm ?? 0,
-    },
-    {
-      key: 'cacheRead',
-      title: t('Cache Read'),
-      description: t('Statistical tokens'),
-      icon: Download,
-      iconTone: 'chart-3',
-      getValue: (stat) => stat?.cacheRead ?? 0,
-    },
-    {
-      key: 'cacheWrite',
-      title: t('Cache Write'),
-      description: t('Statistical tokens'),
-      icon: Upload,
-      iconTone: 'success',
-      getValue: (stat) => stat?.cacheWrite ?? 0,
-    },
-    {
-      key: 'avgRpm',
-      title: t('Average RPM'),
-      description: t('Requests per minute'),
-      icon: Gauge,
-      iconTone: 'chart-2',
-      getValue: (stat, timeRangeMinutes = 1) =>
-        safeDivide(stat?.rpm ?? 0, timeRangeMinutes),
-    },
-    {
-      key: 'avgTpm',
-      title: t('Average TPM'),
-      description: t('Tokens per minute'),
-      icon: Zap,
-      iconTone: 'warning',
-      getValue: (stat, timeRangeMinutes = 1) =>
-        safeDivide(stat?.tpm ?? 0, timeRangeMinutes),
-    },
-  ]
+export function useDashboardPerformance() {
+  const query = useQuery({
+    queryKey: ['dashboard-perf-metrics-summary', PERFORMANCE_WINDOW_HOURS],
+    queryFn: async () =>
+      requireServerSuccess(
+        await getDashboardPerfMetricsSummary(PERFORMANCE_WINDOW_HOURS)
+      ),
+    staleTime: 60_000,
+    retry: false,
+  })
+  return {
+    query,
+    summary: query.data?.data.summary,
+    topModels: query.data?.data.models?.slice(0, TOP_MODEL_LIMIT) ?? [],
+  }
 }
 
 export function useSummaryCardsConfig(totals: {

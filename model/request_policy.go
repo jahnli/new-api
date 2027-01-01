@@ -41,7 +41,7 @@ func requestPolicyDefaultOptions() map[string]string {
 	defaults := make(map[string]string)
 	for prefix, value := range map[string]any{
 		"channel_affinity_setting.": operation_setting.GetChannelAffinitySetting(),
-		"monitor_setting.":          operation_setting.GetMonitorSetting(),
+		"monitor_setting.":          operation_setting.StoredMonitorSetting(),
 	} {
 		fields, err := config.ConfigToMap(value)
 		if err != nil {
@@ -71,7 +71,10 @@ func IsRequestPolicyOption(key string) bool {
 		operation_setting.UsageLogErrorWindowMinutesOptionKey,
 		operation_setting.UsageLogErrorThresholdOptionKey:
 		return true
-	case "AutomaticEnableChannelEnabled", "ChannelDisableThreshold", "monitor_setting.auto_test_channel_enabled", "monitor_setting.auto_test_channel_minutes", "monitor_setting.channel_test_concurrency", "monitor_setting.channel_test_mode", "RetryTimes", "AutomaticRetryStatusCodes", "AutomaticDisableChannelEnabled", "AutomaticDisableStatusCodes", "AutomaticDisableKeywords":
+	case "AutomaticEnableChannelEnabled", "ChannelDisableThreshold", "RetryTimes", "AutomaticRetryStatusCodes",
+		"AutomaticDisableChannelEnabled", "AutomaticDisableStatusCodes", "AutomaticDisableKeywords",
+		"monitor_setting.auto_test_channel_enabled", "monitor_setting.auto_test_channel_minutes",
+		"monitor_setting.channel_recovery_minutes", "monitor_setting.channel_test_concurrency", "monitor_setting.channel_test_mode":
 		return true
 	}
 	return false
@@ -168,6 +171,9 @@ func BuildRequestPolicy(options map[string]string) (*RequestPolicySnapshot, erro
 	}
 	if err := operation_setting.ValidateChannelTestConcurrency(raw["monitor_setting.channel_test_concurrency"]); err != nil {
 		return nil, err
+	}
+	if _, err := strconv.ParseUint(raw["monitor_setting.channel_recovery_minutes"], 10, 31); err != nil {
+		return nil, common.NewMessage("Enter a non-negative integer")
 	}
 	for _, key := range []string{"ChannelDisableThreshold", "monitor_setting.auto_test_channel_minutes"} {
 		if raw[key] == "" && key == "ChannelDisableThreshold" {

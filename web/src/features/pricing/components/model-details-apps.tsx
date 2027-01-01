@@ -25,28 +25,22 @@ const COMPACT_NUMBER = new Intl.NumberFormat(undefined, {
   maximumFractionDigits: 1,
 })
 
+const PODIUM_COLORS = [
+  'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300',
+  'bg-slate-100 text-slate-700 dark:bg-slate-500/20 dark:text-slate-300',
+  'bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300',
+]
+
 function RankBadge(props: { rank: number }) {
-  const rank = props.rank
-  const isPodium = rank <= 3
-  let palette = 'bg-muted text-muted-foreground'
-  if (rank === 1) {
-    palette =
-      'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300'
-  } else if (rank === 2) {
-    palette =
-      'bg-slate-100 text-slate-700 dark:bg-slate-500/20 dark:text-slate-300'
-  } else if (rank === 3) {
-    palette =
-      'bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300'
-  }
+  const palette = PODIUM_COLORS[props.rank - 1]
   return (
     <span
       className={cn(
         'inline-flex size-7 shrink-0 items-center justify-center rounded-md font-mono text-xs font-bold tabular-nums',
-        palette
+        palette ?? 'bg-muted text-muted-foreground'
       )}
     >
-      {isPodium ? <Trophy className='size-3.5' /> : rank}
+      {palette ? <Trophy className='size-3.5' /> : props.rank}
     </span>
   )
 }

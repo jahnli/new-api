@@ -37,6 +37,7 @@ describe('routing reliability Feishu notifications', () => {
             AutomaticDisableStatusCodes: '401',
             'monitor_setting.auto_test_channel_enabled': true,
             'monitor_setting.auto_test_channel_minutes': 10,
+            'monitor_setting.channel_recovery_minutes': 0,
             'monitor_setting.channel_test_concurrency': 1,
             'monitor_setting.channel_test_mode': 'scheduled_all',
             'monitor_setting.feishu_channel_status_webhook_url':

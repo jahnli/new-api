@@ -49,7 +49,7 @@ export function renderUserTrendTooltip(
                 <UserAvatarInline
                   size='small'
                   user={{
-                    name: String(datum.User),
+                    name: String(datum.displayName || datum.User),
                     avatarUrl: String(datum.avatarUrl || ''),
                   }}
                 />

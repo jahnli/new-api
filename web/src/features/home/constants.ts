@@ -104,10 +104,6 @@ export const DEFAULT_FEATURES = [
   },
 ] as const
 
-export function getGatewayFeatures(t: TFunction) {
-  return GATEWAY_FEATURES.map((feature) => t(feature))
-}
-
 export function getDefaultStats(t: TFunction) {
   return DEFAULT_STATS.map((stat) => ({
     ...stat,

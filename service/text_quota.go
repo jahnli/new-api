@@ -572,6 +572,7 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		UncachedOutputTokens: summary.CompletionTokens,
 		CacheReadTokens:      summary.CacheTokens,
 		CacheWriteTokens:     cacheWriteTokens,
+		PromptExcludesCache:  summary.IsClaudeUsageSemantic || isLegacyClaudeDerivedOpenAIUsage(relayInfo, billingUsage),
 	})
 	relayInfo.PerformanceOutputTokens = int64(summary.CompletionTokens)
 }
