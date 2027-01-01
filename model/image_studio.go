@@ -16,8 +16,8 @@ const ImageStudioHistoryLimit = system_setting.DefaultImageStudioDisplayHistoryL
 type ImageStudioGeneration struct {
 	ID               string             `json:"id" gorm:"type:varchar(64);primaryKey"`
 	UserId           int                `json:"user_id" gorm:"index"`
-	CreatedAt        int64              `json:"created_at" gorm:"index"`
-	UpdatedAt        int64              `json:"updated_at"`
+	CreatedAt        int64              `json:"created_at" gorm:"type:time;precision:3;serializer:unixmillis;index;autoCreateTime:milli"`
+	UpdatedAt        int64              `json:"updated_at" gorm:"type:time;precision:3;serializer:unixmillis;autoUpdateTime:false;autoCreateTime:milli"`
 	Mode             string             `json:"mode" gorm:"type:varchar(20);index"`
 	Prompt           string             `json:"prompt" gorm:"type:text"`
 	ModelName        string             `json:"model" gorm:"type:varchar(191);column:model_name;index"`
@@ -102,7 +102,7 @@ func AppendImageStudioGenerationImage(id string, userID int, asset ImageStudioAs
 			Where("id = ? AND user_id = ?", id, userID).
 			Updates(map[string]any{
 				"images":     updatedRecord.ImagesText,
-				"updated_at": updatedRecord.UpdatedAt,
+				"updated_at": unixMillis(updatedRecord.UpdatedAt),
 			}).Error
 	})
 	if err != nil {
@@ -144,7 +144,7 @@ func HideImageStudioGeneration(id string, userID int, isAdmin bool) error {
 	}
 	result := query.Updates(map[string]any{
 		"hidden_from_studio": true,
-		"updated_at":         time.Now().UnixMilli(),
+		"updated_at":         time.Now().UTC().Truncate(time.Millisecond),
 	})
 	if result.Error != nil {
 		return result.Error
@@ -176,7 +176,7 @@ func DeleteImageStudioAuditGeneration(id string, deleteAssets func(*ImageStudioG
 func HideUserImageStudioGenerations(userID int) error {
 	return DB.Model(&ImageStudioGeneration{}).Where("user_id = ?", userID).Updates(map[string]any{
 		"hidden_from_studio": true,
-		"updated_at":         time.Now().UnixMilli(),
+		"updated_at":         time.Now().UTC().Truncate(time.Millisecond),
 	}).Error
 }
 
@@ -204,7 +204,7 @@ func PruneUserImageStudioGenerations(userID int, limit int) ([]ImageStudioGenera
 func UpdateImageStudioGenerationFavorite(id string, userID int, favorite bool) error {
 	res := DB.Model(&ImageStudioGeneration{}).Where("id = ? AND user_id = ?", id, userID).Updates(map[string]any{
 		"favorite":   favorite,
-		"updated_at": time.Now().UnixMilli(),
+		"updated_at": time.Now().UTC().Truncate(time.Millisecond),
 	})
 	if res.Error != nil {
 		return res.Error
@@ -220,7 +220,7 @@ func UpdateImageStudioGenerationUsage(id string, userID int, quota int, promptTo
 		"quota":             quota,
 		"prompt_tokens":     promptTokens,
 		"completion_tokens": completionTokens,
-		"updated_at":        time.Now().UnixMilli(),
+		"updated_at":        time.Now().UTC().Truncate(time.Millisecond),
 	}
 	if channelID > 0 {
 		updates["channel_id"] = channelID
@@ -279,11 +279,10 @@ type ImageStudioAuditItem struct {
 }
 
 // GetImageStudioAuditGenerations 分页查询 [startTs, endTs](Unix 秒,含端)内全部用户的
-// 图片生成记录,keyword 对 username/display_name 模糊匹配。created_at 以毫秒存储,
-// 调用方需保证 endTs 已钳制在当前时间附近,避免毫秒换算溢出。
+// 图片生成记录，右开区间包含结束秒内的所有毫秒。keyword 对 username/display_name 模糊匹配。
 func GetImageStudioAuditGenerations(startTs, endTs int64, keyword string, startIdx int, num int) ([]ImageStudioAuditItem, int64, error) {
 	query := DB.Model(&ImageStudioGeneration{}).
-		Where("created_at >= ? AND created_at < ?", startTs*1000, (endTs+1)*1000)
+		Where("created_at >= ? AND created_at < ?", unixTime(startTs), unixTime(endTs).Add(time.Second))
 	trimmedKeyword := strings.TrimSpace(keyword)
 	if trimmedKeyword != "" {
 		likeKeyword := "%" + trimmedKeyword + "%"

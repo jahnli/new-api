@@ -13,6 +13,7 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 
 	"github.com/glebarez/sqlite"
+	mysqldriver "github.com/go-sql-driver/mysql"
 	"gorm.io/driver/clickhouse"
 	"gorm.io/driver/mysql"
 	"gorm.io/driver/postgres"
@@ -167,15 +168,23 @@ func chooseDB(envName string, isLog bool) (*gorm.DB, common.DatabaseType, error)
 		}
 		// Use MySQL
 		common.SysLog(common.LogText("using MySQL as database"))
-		// check parseTime
-		if !strings.Contains(dsn, "parseTime") {
-			if strings.Contains(dsn, "?") {
-				dsn += "&parseTime=true"
-			} else {
-				dsn += "?parseTime=true"
+		config, err := mysqldriver.ParseDSN(dsn)
+		if err != nil {
+			return nil, "", fmt.Errorf("invalid MySQL configuration in %s", envName)
+		}
+		// Existing native DATETIME values (including authentication deadlines)
+		// have no stored offset. Never reinterpret a local clock as UTC.
+		if !isLog && config.Loc != time.UTC {
+			local := time.Now().In(config.Loc)
+			_, offset := local.Zone()
+			start, end := local.ZoneBounds()
+			if offset != 0 || !start.IsZero() || !end.IsZero() {
+				return nil, "", fmt.Errorf("MySQL %s requires UTC: convert existing local DATETIME values to UTC before setting loc=UTC", envName)
 			}
 		}
-		db, err := openDatabase(mysqlMigrationDialector{mysql.Dialector{Config: &mysql.Config{DSN: dsn}}}, true)
+		config.ParseTime = true
+		config.Loc = time.UTC
+		db, err := openDatabase(mysqlMigrationDialector{mysql.Dialector{Config: &mysql.Config{DSN: config.FormatDSN(), DSNConfig: config}}}, true)
 		return db, common.DatabaseTypeMySQL, err
 	}
 	// Use SQLite
@@ -404,7 +413,7 @@ func migrateDB() error {
 	if common.UsingMainDatabase(common.DatabaseTypeMySQL) {
 		userSchema = &mysqlUserSchema{}
 	}
-	err := DB.AutoMigrate(
+	models := []any{
 		&Channel{},
 		&Token{},
 		userSchema,
@@ -446,8 +455,11 @@ func migrateDB() error {
 		&NotificationDelivery{},
 		&SMTPAudit{},
 		&UserAccessToken{},
-	)
-	if err != nil {
+	}
+	if err := migrateTimeColumns(DB, append(models, &SubscriptionPlan{})...); err != nil {
+		return err
+	}
+	if err := DB.AutoMigrate(models...); err != nil {
 		return err
 	}
 	timing.Start("用户结算模式修正")
@@ -497,12 +509,18 @@ func migrateLOGDB() error {
 	if common.UsingLogDatabase(common.DatabaseTypeClickHouse) {
 		return migrateClickHouseLogDB()
 	}
+	if err := migrateTimeColumns(LOG_DB, &Log{}); err != nil {
+		return err
+	}
 	return LOG_DB.AutoMigrate(&Log{})
 }
 
 func migrateClickHouseLogDB() error {
 	ttlDays := clickHouseLogTTLDays()
 	if err := LOG_DB.Exec(clickHouseLogCreateTableSQL(ttlDays)).Error; err != nil {
+		return err
+	}
+	if err := migrateClickHouseCreatedAt("logs"); err != nil {
 		return err
 	}
 	return syncClickHouseLogTTL(ttlDays)
@@ -536,7 +554,7 @@ func clickHouseLogCreateTableSQL(ttlDays int) string {
 CREATE TABLE IF NOT EXISTS logs (
 	id Int64 DEFAULT 0,
 	user_id Int32 DEFAULT 0,
-	created_at Int64 DEFAULT 0,
+	created_at DateTime64(3, 'UTC') DEFAULT 0,
 	type Int32 DEFAULT 0,
 	content String DEFAULT '',
 	username String DEFAULT '',
@@ -561,27 +579,32 @@ ORDER BY (created_at, request_id)%s`, clickHouseLogTTLClause(ttlDays))
 }
 
 func syncClickHouseLogTTL(ttlDays int) error {
-	expression := clickHouseLogTTLExpression(ttlDays)
-	if expression != "" {
-		return LOG_DB.Exec("ALTER TABLE logs MODIFY TTL " + expression).Error
-	}
-
-	hasTTL, err := clickHouseLogTableHasTTL()
-	if err != nil {
+	var ddl string
+	if err := LOG_DB.Raw("SHOW CREATE TABLE logs").Scan(&ddl).Error; err != nil {
 		return err
 	}
-	if !hasTTL {
+	expression := clickHouseLogTTLExpression(ttlDays)
+	if expression != "" {
+		// SHOW CREATE renders INTERVAL n DAY as toIntervalDay(n) and may
+		// omit the default DELETE action. Reapplying an unchanged TTL can
+		// trigger a costly materialization on every restart.
+		canonical := fmt.Sprintf("toDateTime(created_at) + toIntervalDay(%d)", ttlDays)
+		for line := range strings.SplitSeq(ddl, "\n") {
+			ttl, ok := strings.CutPrefix(strings.TrimSpace(line), "TTL ")
+			if !ok {
+				continue
+			}
+			ttl = strings.TrimSuffix(ttl, " DELETE")
+			if ttl == canonical || ttl == strings.TrimSuffix(expression, " DELETE") {
+				return nil
+			}
+		}
+		return LOG_DB.Exec("ALTER TABLE logs MODIFY TTL " + expression).Error
+	}
+	if !clickHouseCreateTableHasTTL(ddl) {
 		return nil
 	}
 	return LOG_DB.Exec("ALTER TABLE logs REMOVE TTL").Error
-}
-
-func clickHouseLogTableHasTTL() (bool, error) {
-	var createTableSQL string
-	if err := LOG_DB.Raw("SHOW CREATE TABLE logs").Scan(&createTableSQL).Error; err != nil {
-		return false, err
-	}
-	return clickHouseCreateTableHasTTL(createTableSQL), nil
 }
 
 func clickHouseCreateTableHasTTL(createTableSQL string) bool {
@@ -622,8 +645,8 @@ func ensureSubscriptionPlanTableSQLite() error {
 ` + "`total_amount`" + ` bigint NOT NULL DEFAULT 0,
 ` + "`quota_reset_period`" + ` varchar(16) DEFAULT 'never',
 ` + "`quota_reset_custom_seconds`" + ` bigint DEFAULT 0,
-` + "`created_at`" + ` bigint,
-` + "`updated_at`" + ` bigint,
+` + "`created_at`" + ` datetime,
+` + "`updated_at`" + ` datetime,
 PRIMARY KEY (` + "`id`" + `)
 )`
 		return DB.Exec(createSQL).Error
@@ -659,8 +682,8 @@ PRIMARY KEY (` + "`id`" + `)
 		{Name: "total_amount", DDL: "`total_amount` bigint NOT NULL DEFAULT 0"},
 		{Name: "quota_reset_period", DDL: "`quota_reset_period` varchar(16) DEFAULT 'never'"},
 		{Name: "quota_reset_custom_seconds", DDL: "`quota_reset_custom_seconds` bigint DEFAULT 0"},
-		{Name: "created_at", DDL: "`created_at` bigint"},
-		{Name: "updated_at", DDL: "`updated_at` bigint"},
+		{Name: "created_at", DDL: "`created_at` datetime"},
+		{Name: "updated_at", DDL: "`updated_at` datetime"},
 	}
 	for _, col := range required {
 		if _, ok := existing[col.Name]; ok {

@@ -66,14 +66,14 @@ func SetUserDisableTime(id, actorID int, action string, disableAt int64) (*int64
 		if action == "cancel_disable" {
 			return tx.Model(&target).UpdateColumn("disable_at", nil).Error
 		}
-		if action != "schedule_disable" || target.Status != common.UserStatusEnabled {
+		if action != "schedule_disable" || target.Status != common.UserStatusEnabled || disableAt > maxUnixSecond {
 			return common.NewMessage("Invalid parameters")
 		}
 		if disableAt <= time.Now().Unix() {
 			return common.NewMessage("Select a future date")
 		}
 		scheduled = &disableAt
-		return tx.Model(&target).UpdateColumn("disable_at", disableAt).Error
+		return tx.Model(&target).UpdateColumn("disable_at", gorm.Expr("?", unixTime(disableAt))).Error
 	})
 	return scheduled, err
 }

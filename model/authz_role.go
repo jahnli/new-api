@@ -8,8 +8,8 @@ type AuthzRole struct {
 	BuiltIn     bool   `json:"built_in"`
 	Enabled     bool   `json:"enabled"`
 	Sort        int    `json:"sort"`
-	CreatedAt   int64  `json:"created_at" gorm:"autoCreateTime;column:created_at"`
-	UpdatedAt   int64  `json:"updated_at" gorm:"autoUpdateTime;column:updated_at"`
+	CreatedAt   int64  `json:"created_at" gorm:"type:time;precision:3;serializer:unixseconds;column:created_at;autoCreateTime"`
+	UpdatedAt   int64  `json:"updated_at" gorm:"type:time;precision:3;serializer:unixseconds;column:updated_at;autoUpdateTime:false;autoCreateTime"`
 }
 
 func (AuthzRole) TableName() string {

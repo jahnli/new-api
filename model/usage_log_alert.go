@@ -33,7 +33,7 @@ func GetUsageLogErrorAlertResult(ctx context.Context) (UsageLogErrorAlertResult,
 func CountUsageLogErrors(ctx context.Context, start, end int64) (int64, error) {
 	var count int64
 	err := LOG_DB.WithContext(ctx).Model(&Log{}).
-		Where("type = ? AND created_at >= ? AND created_at < ?", LogTypeError, start, end).
+		Where("type = ? AND created_at >= ? AND created_at < ?", LogTypeError, unixTime(start), unixTime(end)).
 		Count(&count).Error
 	return count, err
 }
@@ -55,7 +55,7 @@ type UsageLogErrorDetails struct {
 func GetUsageLogErrorDetails(ctx context.Context, start, end int64) (UsageLogErrorDetails, error) {
 	var details UsageLogErrorDetails
 	logs := LOG_DB.WithContext(ctx).Model(&Log{}).
-		Where("type = ? AND created_at >= ? AND created_at < ?", LogTypeError, start, end)
+		Where("type = ? AND created_at >= ? AND created_at < ?", LogTypeError, unixTime(start), unixTime(end))
 	if err := logs.Session(&gorm.Session{}).Select("channel_id, COUNT(*) AS error_count").
 		Group("channel_id").Order("error_count desc, channel_id asc").Limit(5).Scan(&details.Channels).Error; err != nil {
 		return details, err

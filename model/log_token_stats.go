@@ -46,10 +46,10 @@ func sumLogQuotaData(ctx context.Context, startTimestamp, endTimestamp int64, mo
 	}
 	// Match GetDepartmentStats exactly: timestamps filter hourly bucket starts.
 	if startTimestamp != 0 {
-		tx = tx.Where("logs.created_at >= ?", startTimestamp)
+		tx = tx.Where("logs.created_at >= ?", unixTime(startTimestamp))
 	}
 	if endTimestamp != 0 {
-		tx = tx.Where("logs.created_at <= ?", endTimestamp)
+		tx = tx.Where("logs.created_at <= ?", unixTime(endTimestamp))
 	}
 	if err := tx.Scan(&stat).Error; err != nil {
 		common.SysError("failed to query log quota-data token stat: " + err.Error())

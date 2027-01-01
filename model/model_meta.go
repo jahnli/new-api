@@ -44,8 +44,8 @@ type Model struct {
 	SupportedEndpoints []string       `json:"supported_endpoints,omitempty" gorm:"-"`
 	Status             int            `json:"status" gorm:"default:1"`
 	SyncOfficial       int            `json:"sync_official" gorm:"default:1"`
-	CreatedTime        int64          `json:"created_time" gorm:"bigint"`
-	UpdatedTime        int64          `json:"updated_time" gorm:"bigint"`
+	CreatedTime        int64          `json:"created_time" gorm:"type:time;precision:3;serializer:unixseconds"`
+	UpdatedTime        int64          `json:"updated_time" gorm:"type:time;precision:3;serializer:unixseconds"`
 	DeletedAt          gorm.DeletedAt `json:"-" gorm:"index;uniqueIndex:uk_model_name_delete_at,priority:2"`
 
 	BoundChannels []BoundChannel `json:"bound_channels,omitempty" gorm:"-"`

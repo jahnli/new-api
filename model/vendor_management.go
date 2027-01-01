@@ -226,7 +226,7 @@ func applyVendorOperation(operation VendorOperation) (*VendorOperationResult, er
 			}
 		}
 		if len(result.UpdatedModels) > 0 {
-			if err := tx.Model(&Model{}).Where("id IN ?", result.UpdatedModels).Updates(map[string]any{"vendor_id": operation.TargetVendorID, "updated_time": common.GetTimestamp()}).Error; err != nil {
+			if err := tx.Model(&Model{}).Where("id IN ?", result.UpdatedModels).Updates(map[string]any{"vendor_id": operation.TargetVendorID, "updated_time": unixTime(common.GetTimestamp())}).Error; err != nil {
 				return err
 			}
 		}

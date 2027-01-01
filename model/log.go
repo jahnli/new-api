@@ -254,7 +254,7 @@ func sanitizeClickHouseLikePattern(input string) (string, error) {
 type Log struct {
 	Id                int    `json:"id" gorm:"index:idx_created_at_id,priority:2;index:idx_user_id_id,priority:2"`
 	UserId            int    `json:"user_id" gorm:"index;index:idx_user_id_id,priority:1"`
-	CreatedAt         int64  `json:"created_at" gorm:"bigint;index:idx_created_at_id,priority:1;index:idx_created_at_type"`
+	CreatedAt         int64  `json:"created_at" gorm:"type:time;precision:3;serializer:unixseconds;index:idx_created_at_id,priority:1;index:idx_created_at_type;autoCreateTime"`
 	Type              int    `json:"type" gorm:"index:idx_created_at_type"`
 	Content           string `json:"content"`
 	Username          string `json:"username" gorm:"index;index:index_username_model_name,priority:2;default:''"`
@@ -843,10 +843,10 @@ func GetLogsWithUserIDs(userIDs []int, logType int, startTimestamp int64, endTim
 		tx = tx.Where("logs.upstream_request_id = ?", upstreamRequestId)
 	}
 	if startTimestamp != 0 {
-		tx = tx.Where("logs.created_at >= ?", startTimestamp)
+		tx = tx.Where("logs.created_at >= ?", unixTime(startTimestamp))
 	}
 	if endTimestamp != 0 {
-		tx = tx.Where("logs.created_at <= ?", endTimestamp)
+		tx = tx.Where("logs.created_at <= ?", unixTime(endTimestamp))
 	}
 	if tx, err = applyChannelFilter(tx, "logs.channel_id", channel); err != nil {
 		return nil, 0, err
@@ -948,10 +948,10 @@ func GetUserLogs(userId int, logType int, startTimestamp int64, endTimestamp int
 		tx = tx.Where("logs.upstream_request_id = ?", upstreamRequestId)
 	}
 	if startTimestamp != 0 {
-		tx = tx.Where("logs.created_at >= ?", startTimestamp)
+		tx = tx.Where("logs.created_at >= ?", unixTime(startTimestamp))
 	}
 	if endTimestamp != 0 {
-		tx = tx.Where("logs.created_at <= ?", endTimestamp)
+		tx = tx.Where("logs.created_at <= ?", unixTime(endTimestamp))
 	}
 	if group != "" {
 		tx = tx.Where("logs."+logGroupCol+" = ?", group)
@@ -1041,13 +1041,13 @@ func SumUsedQuota(logType int, startTimestamp int64, endTimestamp int64, modelNa
 	// ranges: RPM/TPM always cover the last minute, not the selected interval.
 	rpmTpmQuery := tx.Session(&gorm.Session{}).
 		Select("count(*) rpm, COALESCE(sum(prompt_tokens), 0) + COALESCE(sum(completion_tokens), 0) tpm").
-		Where("created_at >= ?", time.Now().Add(-60*time.Second).Unix())
+		Where("created_at >= ?", time.Now().UTC().Truncate(time.Second).Add(-time.Minute))
 	tx = tx.Session(&gorm.Session{})
 	if startTimestamp != 0 {
-		tx = tx.Where("created_at >= ?", startTimestamp)
+		tx = tx.Where("created_at >= ?", unixTime(startTimestamp))
 	}
 	if endTimestamp != 0 {
-		tx = tx.Where("created_at <= ?", endTimestamp)
+		tx = tx.Where("created_at <= ?", unixTime(endTimestamp))
 	}
 
 	namedKeys := keyFilter.KeyName != "" || strings.TrimSpace(keyFilter.KeyKeyword) != ""
@@ -1096,10 +1096,10 @@ func SumUsedToken(logType int, startTimestamp int64, endTimestamp int64, modelNa
 		tx = tx.Where("token_name = ?", tokenName)
 	}
 	if startTimestamp != 0 {
-		tx = tx.Where("created_at >= ?", startTimestamp)
+		tx = tx.Where("created_at >= ?", unixTime(startTimestamp))
 	}
 	if endTimestamp != 0 {
-		tx = tx.Where("created_at <= ?", endTimestamp)
+		tx = tx.Where("created_at <= ?", unixTime(endTimestamp))
 	}
 	if modelName != "" {
 		tx = tx.Where("model_name = ?", modelName)
@@ -1110,7 +1110,7 @@ func SumUsedToken(logType int, startTimestamp int64, endTimestamp int64, modelNa
 
 func CountOldLog(ctx context.Context, targetTimestamp int64) (int64, error) {
 	var total int64
-	if err := LOG_DB.WithContext(ctx).Model(&Log{}).Where("created_at < ?", targetTimestamp).Count(&total).Error; err != nil {
+	if err := LOG_DB.WithContext(ctx).Model(&Log{}).Where("created_at < ?", unixTime(targetTimestamp)).Count(&total).Error; err != nil {
 		return 0, err
 	}
 	return total, nil
@@ -1138,14 +1138,14 @@ func DeleteOldLogBatch(ctx context.Context, targetTimestamp int64, limit int) (i
 		}
 		if err := LOG_DB.WithContext(ctx).Exec(
 			"ALTER TABLE logs DELETE WHERE created_at < ? SETTINGS mutations_sync = 1",
-			targetTimestamp,
+			unixTime(targetTimestamp),
 		).Error; err != nil {
 			return 0, err
 		}
 		return total, nil
 	}
 
-	result := LOG_DB.WithContext(ctx).Where("created_at < ?", targetTimestamp).Limit(limit).Delete(&Log{})
+	result := LOG_DB.WithContext(ctx).Where("created_at < ?", unixTime(targetTimestamp)).Limit(limit).Delete(&Log{})
 	if nil != result.Error {
 		return 0, result.Error
 	}
@@ -1210,10 +1210,10 @@ func GetUserStatsBatch(userIds []int, startTimestamp, endTimestamp int64) ([]Use
 		Where("user_id IN ?", userIds)
 
 	if startTimestamp != 0 {
-		tx = tx.Where("created_at >= ?", startTimestamp)
+		tx = tx.Where("created_at >= ?", unixTime(startTimestamp))
 	}
 	if endTimestamp != 0 {
-		tx = tx.Where("created_at <= ?", endTimestamp)
+		tx = tx.Where("created_at <= ?", unixTime(endTimestamp))
 	}
 
 	if err := tx.Group("user_id").Scan(&rows).Error; err != nil {
@@ -1258,10 +1258,10 @@ func GetUserModelStatsBatch(userIds []int, startTimestamp, endTimestamp int64) (
 		Where("model_name != ''")
 
 	if startTimestamp != 0 {
-		tx = tx.Where("created_at >= ?", startTimestamp)
+		tx = tx.Where("created_at >= ?", unixTime(startTimestamp))
 	}
 	if endTimestamp != 0 {
-		tx = tx.Where("created_at <= ?", endTimestamp)
+		tx = tx.Where("created_at <= ?", unixTime(endTimestamp))
 	}
 
 	if err := tx.Group("user_id, model_name").Order("total_quota DESC").Scan(&rows).Error; err != nil {
@@ -1289,10 +1289,10 @@ func GetModelStats(userIds []int, startTimestamp, endTimestamp int64, limit int)
 		Where("model_name != ''")
 
 	if startTimestamp != 0 {
-		tx = tx.Where("created_at >= ?", startTimestamp)
+		tx = tx.Where("created_at >= ?", unixTime(startTimestamp))
 	}
 	if endTimestamp != 0 {
-		tx = tx.Where("created_at <= ?", endTimestamp)
+		tx = tx.Where("created_at <= ?", unixTime(endTimestamp))
 	}
 
 	tx = tx.Group("model_name").Order("total_quota DESC")
@@ -1322,16 +1322,9 @@ func GetDailyStats(userIds []int, startTimestamp, endTimestamp int64) ([]DailySt
 		return nil, nil
 	}
 
-	dateExpr := "DATE(FROM_UNIXTIME(created_at))"
-	if common.UsingMainDatabase(common.DatabaseTypeSQLite) {
-		dateExpr = "DATE(created_at, 'unixepoch')"
-	} else if common.UsingMainDatabase(common.DatabaseTypePostgreSQL) {
-		dateExpr = "TO_CHAR(TO_TIMESTAMP(created_at), 'YYYY-MM-DD')"
-	}
-
 	var rows []DailyStatRow
 	tx := DB.Table("quota_data").
-		Select(dateExpr+` as date,
+		Select(quotaDayExpr()+` as date,
 			`+quotaDataTotalTokensExpr+` as total_tokens,
 			COALESCE(SUM(uncached_input_tokens), 0) as uncached_input_tokens,
 			COALESCE(SUM(cache_read_tokens), 0) as cache_read_tokens,
@@ -1341,10 +1334,10 @@ func GetDailyStats(userIds []int, startTimestamp, endTimestamp int64) ([]DailySt
 		Where("user_id IN ?", userIds)
 
 	if startTimestamp != 0 {
-		tx = tx.Where("created_at >= ?", startTimestamp)
+		tx = tx.Where("created_at >= ?", unixTime(startTimestamp))
 	}
 	if endTimestamp != 0 {
-		tx = tx.Where("created_at <= ?", endTimestamp)
+		tx = tx.Where("created_at <= ?", unixTime(endTimestamp))
 	}
 
 	if err := tx.Group("date").Order("date ASC").Scan(&rows).Error; err != nil {
@@ -1387,26 +1380,19 @@ func GetModelDailyStatsForModels(userIds []int, startTimestamp, endTimestamp int
 		return nil, nil
 	}
 
-	dateExpr := "DATE(FROM_UNIXTIME(created_at))"
-	if common.UsingMainDatabase(common.DatabaseTypeSQLite) {
-		dateExpr = "DATE(created_at, 'unixepoch')"
-	} else if common.UsingMainDatabase(common.DatabaseTypePostgreSQL) {
-		dateExpr = "TO_CHAR(TO_TIMESTAMP(created_at), 'YYYY-MM-DD')"
-	}
-
 	var rows []ModelDailyStatRow
 	tx := DB.Table("quota_data").
-		Select(dateExpr+` as date, model_name,
+		Select(quotaDayExpr()+` as date, model_name,
 			`+quotaDataTotalTokensExpr+` as total_tokens,
 			COALESCE(SUM(quota), 0) as total_quota`).
 		Where("user_id IN ?", userIds).
 		Where("model_name IN ?", modelNames)
 
 	if startTimestamp != 0 {
-		tx = tx.Where("created_at >= ?", startTimestamp)
+		tx = tx.Where("created_at >= ?", unixTime(startTimestamp))
 	}
 	if endTimestamp != 0 {
-		tx = tx.Where("created_at <= ?", endTimestamp)
+		tx = tx.Where("created_at <= ?", unixTime(endTimestamp))
 	}
 
 	if err := tx.Group("date, model_name").Order("date ASC").Scan(&rows).Error; err != nil {
@@ -1484,10 +1470,10 @@ func GetDepartmentStats(userIds []int, startTimestamp, endTimestamp int64, activ
 		Where("user_id IN ?", userIds)
 
 	if startTimestamp != 0 {
-		tx = tx.Where("created_at >= ?", startTimestamp)
+		tx = tx.Where("created_at >= ?", unixTime(startTimestamp))
 	}
 	if endTimestamp != 0 {
-		tx = tx.Where("created_at <= ?", endTimestamp)
+		tx = tx.Where("created_at <= ?", unixTime(endTimestamp))
 	}
 	if err := tx.Scan(&qr).Error; err != nil {
 		return nil, errors.New("查询部门统计数据失败")
@@ -1498,10 +1484,10 @@ func GetDepartmentStats(userIds []int, startTimestamp, endTimestamp int64, activ
 		Select("user_id").
 		Where("user_id IN ?", userIds)
 	if startTimestamp != 0 {
-		activeUserTx = activeUserTx.Where("created_at >= ?", startTimestamp)
+		activeUserTx = activeUserTx.Where("created_at >= ?", unixTime(startTimestamp))
 	}
 	if endTimestamp != 0 {
-		activeUserTx = activeUserTx.Where("created_at <= ?", endTimestamp)
+		activeUserTx = activeUserTx.Where("created_at <= ?", unixTime(endTimestamp))
 	}
 	activeUserTx = activeUserTx.Group("user_id").
 		Having("SUM(count) >= ? OR SUM(token_used) >= ?", activeUserRequestThreshold, activeUserTokenThreshold)

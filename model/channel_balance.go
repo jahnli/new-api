@@ -58,7 +58,7 @@ func UpdateChannelBalanceDetail(channelID int, update func(stored *ChannelBalanc
 		channel.SetOtherInfo(info)
 		updates := map[string]any{}
 		if detail.Error == "" {
-			updates["balance_updated_time"] = common.GetTimestamp()
+			updates["balance_updated_time"] = unixTime(common.GetTimestamp())
 		}
 		if balance != nil {
 			updates["balance"] = *balance

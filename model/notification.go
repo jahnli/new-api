@@ -55,7 +55,7 @@ type NotificationRecord struct {
 	FailedCount  int                    `json:"failed_count"`
 	UnknownCount int                    `json:"unknown_count"`
 	Claim        string                 `json:"-" gorm:"size:64"`
-	LeaseUntil   int64                  `json:"-" gorm:"index:idx_notification_queue,priority:2"`
+	LeaseUntil   int64                  `json:"-" gorm:"type:time;precision:3;serializer:unixseconds;index:idx_notification_queue,priority:2"`
 	CreatedAt    time.Time              `json:"created_at" gorm:"index:idx_notification_records_created_at"`
 	UpdatedAt    time.Time              `json:"updated_at"`
 	Message      json.RawMessage        `json:"message,omitempty" gorm:"-"`
@@ -332,7 +332,7 @@ func DeleteNotifications(ids []int, viewerID int, admin bool) error {
 		if err := tx.Where("record_id IN ?", ids).Delete(&NotificationDelivery{}).Error; err != nil {
 			return err
 		}
-		result := tx.Model(&NotificationRecord{}).Where("id IN ? AND kind = ?", ids, "record").Updates(map[string]any{"kind": notificationStorageCleanup, "claim": "", "lease_until": 0})
+		result := tx.Model(&NotificationRecord{}).Where("id IN ? AND kind = ?", ids, "record").Updates(map[string]any{"kind": notificationStorageCleanup, "claim": "", "lease_until": unixTime(0)})
 		if result.Error != nil {
 			return result.Error
 		}
@@ -453,7 +453,8 @@ func RetryNotification(id, userID int, admin bool, claim string) error {
 		if record.Status == NotificationSending || record.Status == NotificationQueued {
 			return ErrNotificationConflict
 		}
-		result := tx.Model(&NotificationRecord{}).Where("id = ? AND status = ?", id, record.Status).Updates(map[string]any{"status": NotificationSending, "claim": claim, "lease_until": time.Now().Add(3 * time.Minute).Unix()})
+		result := tx.Model(&NotificationRecord{}).Where("id = ? AND status = ?", id, record.Status).
+			Updates(map[string]any{"status": NotificationSending, "claim": claim, "lease_until": time.Now().UTC().Truncate(time.Second).Add(3 * time.Minute)})
 		if result.Error != nil {
 			return result.Error
 		}
@@ -478,7 +479,7 @@ func ClaimNotification(ctx context.Context, claim string) (*NotificationRecord, 
 		return nil, err
 	}
 	result := db.Model(&NotificationRecord{}).Where("id = ? AND status = ?", candidate.ID, NotificationQueued).
-		Updates(map[string]any{"status": NotificationSending, "claim": claim, "lease_until": time.Now().Add(3 * time.Minute).Unix()})
+		Updates(map[string]any{"status": NotificationSending, "claim": claim, "lease_until": time.Now().UTC().Truncate(time.Second).Add(3 * time.Minute)})
 	if result.Error != nil {
 		return nil, result.Error
 	}
@@ -507,8 +508,10 @@ func ClaimNotification(ctx context.Context, claim string) (*NotificationRecord, 
 func BeginNotificationDelivery(recordID int, claim string) (*NotificationDelivery, error) {
 	var delivery NotificationDelivery
 	err := DB.Transaction(func(tx *gorm.DB) error {
-		result := tx.Model(&NotificationRecord{}).Where("id = ? AND kind = ? AND claim = ? AND status = ? AND lease_until > ?", recordID, "record", claim, NotificationSending, time.Now().Unix()).
-			Updates(map[string]any{"lease_until": time.Now().Add(3 * time.Minute).Unix(), "updated_at": time.Now()})
+		now := time.Now()
+		leaseTime := now.UTC().Truncate(time.Second)
+		result := tx.Model(&NotificationRecord{}).Where("id = ? AND kind = ? AND claim = ? AND status = ? AND lease_until > ?", recordID, "record", claim, NotificationSending, leaseTime).
+			Updates(map[string]any{"lease_until": leaseTime.Add(3 * time.Minute), "updated_at": now})
 		if result.Error != nil {
 			return result.Error
 		}
@@ -535,7 +538,7 @@ func BeginNotificationDelivery(recordID int, claim string) (*NotificationDeliver
 func FinishNotificationDelivery(recordID int, claim string, delivery *NotificationDelivery, status, messageID, reason string) error {
 	return DB.Transaction(func(tx *gorm.DB) error {
 		var record NotificationRecord
-		if err := lockForUpdate(tx).Where("id = ? AND kind = ? AND claim = ? AND status = ? AND lease_until > ?", recordID, "record", claim, NotificationSending, time.Now().Unix()).First(&record).Error; err != nil {
+		if err := lockForUpdate(tx).Where("id = ? AND kind = ? AND claim = ? AND status = ? AND lease_until > ?", recordID, "record", claim, NotificationSending, time.Now().UTC().Truncate(time.Second)).First(&record).Error; err != nil {
 			return err
 		}
 		if err := finishNotificationAttempt(tx, recordID, delivery.ID, status, messageID, reason); err != nil {
@@ -600,20 +603,20 @@ func refreshNotificationState(tx *gorm.DB, record *NotificationRecord, release b
 	}
 	updates := map[string]any{"status": status, "success_count": counts[NotificationSuccess], "failed_count": counts[NotificationFailed], "unknown_count": counts[NotificationUnknown]}
 	if status != NotificationSending {
-		updates["claim"], updates["lease_until"] = "", 0
+		updates["claim"], updates["lease_until"] = "", unixTime(0)
 	}
 	return tx.Model(&NotificationRecord{}).Where("id = ? AND claim = ?", record.ID, record.Claim).Updates(updates).Error
 }
 
 func RecoverExpiredNotifications() error {
 	var records []NotificationRecord
-	if err := DB.Where("kind = ? AND status = ? AND lease_until < ?", "record", NotificationSending, time.Now().Unix()).Limit(20).Find(&records).Error; err != nil {
+	if err := DB.Where("kind = ? AND status = ? AND lease_until < ?", "record", NotificationSending, time.Now().UTC().Truncate(time.Second)).Limit(20).Find(&records).Error; err != nil {
 		return err
 	}
 	for _, expired := range records {
 		if err := DB.Transaction(func(tx *gorm.DB) error {
 			var record NotificationRecord
-			err := lockForUpdate(tx).Where("id = ? AND status = ? AND lease_until < ?", expired.ID, NotificationSending, time.Now().Unix()).First(&record).Error
+			err := lockForUpdate(tx).Where("id = ? AND status = ? AND lease_until < ?", expired.ID, NotificationSending, time.Now().UTC().Truncate(time.Second)).First(&record).Error
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return nil
 			}
@@ -766,7 +769,7 @@ func DeleteNotificationSaved(id int, kind string, userID int, admin bool) error 
 		if !admin || kind != "template" {
 			query = query.Where("owner_id = ?", userID)
 		}
-		result := query.Model(&NotificationSavedMessage{}).Updates(map[string]any{"kind": notificationStorageCleanup, "claim": "", "lease_until": 0})
+		result := query.Model(&NotificationSavedMessage{}).Updates(map[string]any{"kind": notificationStorageCleanup, "claim": "", "lease_until": unixTime(0)})
 		if result.Error != nil {
 			return result.Error
 		}

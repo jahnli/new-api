@@ -676,7 +676,7 @@ func queryOverviewUsers(company *model.Company, openIDs []string, registeredBefo
 		query = query.Where(column+" IN ?", openIDs)
 	}
 	if registeredBefore > 0 {
-		query = query.Where("created_at <= ?", registeredBefore)
+		query = query.Where("created_at <= ?", time.Unix(registeredBefore, 0).UTC())
 	}
 	var users []*model.User
 	if err := query.Omit("password").Find(&users).Error; err != nil {

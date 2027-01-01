@@ -92,7 +92,7 @@ func AdminAdjustUserSubscriptionQuota(subscriptionID int, amountCNY float64, quo
 				return errors.New("分类调整额度需要启用高级模型额度限制并使用有限额度订阅")
 			}
 			var activeCount int64
-			if err := tx.Model(&UserSubscription{}).Where("user_id = ? AND status = ? AND (end_time = 0 OR end_time > ?)", user.Id, "active", now).Count(&activeCount).Error; err != nil {
+			if err := tx.Model(&UserSubscription{}).Where("user_id = ? AND status = ? AND (end_time = ? OR end_time > ?)", user.Id, "active", unixTime(0), unixTime(now)).Count(&activeCount).Error; err != nil {
 				return err
 			}
 			if activeCount != 1 {
@@ -140,7 +140,7 @@ func AdminAdjustUserSubscriptionQuota(subscriptionID int, amountCNY float64, quo
 			result.PercentBefore, result.PercentAfter = &percent, &updatedPercent
 		}
 		update := tx.Model(&sub).Where("amount_total = ? AND quota_reset_version = ?", sub.AmountTotal, sub.QuotaResetVersion).
-			Updates(map[string]any{"amount_total": total, "updated_at": now})
+			Updates(map[string]any{"amount_total": total, "updated_at": unixTime(now)})
 		if update.Error != nil {
 			return update.Error
 		}

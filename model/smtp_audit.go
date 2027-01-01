@@ -80,10 +80,10 @@ func ListSMTPAudits(ctx context.Context, filter SMTPAuditFilter, offset, limit i
 		db = db.Where("request_id = ?", filter.RequestID)
 	}
 	if filter.StartTimestamp > 0 {
-		db = db.Where("started_at >= ?", filter.StartTimestamp)
+		db = db.Where("started_at >= ?", unixTime(filter.StartTimestamp))
 	}
 	if filter.EndTimestamp > 0 {
-		db = db.Where("started_at <= ?", filter.EndTimestamp)
+		db = db.Where("started_at <= ?", unixTime(filter.EndTimestamp))
 	}
 	if filter.IsTest != nil {
 		db = db.Where("is_test = ?", *filter.IsTest)
@@ -118,16 +118,16 @@ func MaintainSMTPAudits(ctx context.Context) error {
 	const batchSize = 500
 	var abandoned []int
 	if err := db.Model(&SMTPAudit{}).
-		Where("status = ? AND deadline_at > 0 AND deadline_at < ?", "sending", now-60).
+		Where("status = ? AND deadline_at > ? AND deadline_at < ?", "sending", unixTime(0), unixTime(now-60)).
 		Order("id").Limit(batchSize).Pluck("id", &abandoned).Error; err != nil {
 		return err
 	}
 	if len(abandoned) > 0 {
 		if err := db.Model(&SMTPAudit{}).
-			Where("id IN ? AND status = ? AND deadline_at > 0 AND deadline_at < ?", abandoned, "sending", now-60).
+			Where("id IN ? AND status = ? AND deadline_at > ? AND deadline_at < ?", abandoned, "sending", unixTime(0), unixTime(now-60)).
 			Updates(map[string]any{
 				"status":      "unknown",
-				"finished_at": now,
+				"finished_at": unixTime(now),
 				"error":       "sender_interrupted",
 			}).Error; err != nil {
 			return err
@@ -139,12 +139,12 @@ func MaintainSMTPAudits(ctx context.Context) error {
 	}
 	cutoff := now - int64(retentionDays)*24*60*60
 	var expired []int
-	if err := db.Model(&SMTPAudit{}).Where("started_at < ? AND status <> ?", cutoff, "sending").
+	if err := db.Model(&SMTPAudit{}).Where("started_at < ? AND status <> ?", unixTime(cutoff), "sending").
 		Order("id").Limit(batchSize).Pluck("id", &expired).Error; err != nil {
 		return err
 	}
 	if len(expired) == 0 {
 		return nil
 	}
-	return db.Where("id IN ? AND started_at < ? AND status <> ?", expired, cutoff, "sending").Delete(&SMTPAudit{}).Error
+	return db.Where("id IN ? AND started_at < ? AND status <> ?", expired, unixTime(cutoff), "sending").Delete(&SMTPAudit{}).Error
 }

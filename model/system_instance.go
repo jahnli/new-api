@@ -17,10 +17,10 @@ const (
 type SystemInstance struct {
 	NodeName   string `json:"node_name" gorm:"type:varchar(128);primaryKey"`
 	Info       string `json:"info" gorm:"type:text"`
-	StartedAt  int64  `json:"started_at" gorm:"bigint;index"`
-	LastSeenAt int64  `json:"last_seen_at" gorm:"bigint;index"`
-	CreatedAt  int64  `json:"created_at" gorm:"bigint;index"`
-	UpdatedAt  int64  `json:"updated_at" gorm:"bigint;index"`
+	StartedAt  int64  `json:"started_at" gorm:"type:time;precision:3;serializer:unixseconds;index"`
+	LastSeenAt int64  `json:"last_seen_at" gorm:"type:time;precision:3;serializer:unixseconds;index"`
+	CreatedAt  int64  `json:"created_at" gorm:"type:time;precision:3;serializer:unixseconds;index;autoCreateTime"`
+	UpdatedAt  int64  `json:"updated_at" gorm:"type:time;precision:3;serializer:unixseconds;index;autoUpdateTime:false;autoCreateTime"`
 }
 
 type SystemInstanceResponse struct {
@@ -76,12 +76,12 @@ func ListSystemInstances() ([]*SystemInstance, error) {
 }
 
 func DeleteStaleSystemInstances(now int64) (int64, error) {
-	result := DB.Where("last_seen_at < ?", now-SystemInstanceStaleAfterSeconds).Delete(&SystemInstance{})
+	result := DB.Where("last_seen_at < ?", unixTime(now-SystemInstanceStaleAfterSeconds)).Delete(&SystemInstance{})
 	return result.RowsAffected, result.Error
 }
 
 func DeleteStaleSystemInstance(nodeName string, now int64) (bool, error) {
-	result := DB.Where("node_name = ? AND last_seen_at < ?", nodeName, now-SystemInstanceStaleAfterSeconds).Delete(&SystemInstance{})
+	result := DB.Where("node_name = ? AND last_seen_at < ?", nodeName, unixTime(now-SystemInstanceStaleAfterSeconds)).Delete(&SystemInstance{})
 	return result.RowsAffected > 0, result.Error
 }
 

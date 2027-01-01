@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql/driver"
 	"encoding/json"
+	"maps"
 	"strings"
 	"time"
 
@@ -52,8 +53,8 @@ const TaskRefundLegacyCutoff int64 = 1771718400 // 2026-02-22 00:00:00 UTC
 
 type Task struct {
 	ID         int64                 `json:"id" gorm:"primary_key;AUTO_INCREMENT"`
-	CreatedAt  int64                 `json:"created_at" gorm:"index"`
-	UpdatedAt  int64                 `json:"updated_at"`
+	CreatedAt  int64                 `json:"created_at" gorm:"type:time;precision:3;serializer:unixseconds;index;autoCreateTime"`
+	UpdatedAt  int64                 `json:"updated_at" gorm:"type:time;precision:3;serializer:unixseconds;autoUpdateTime:false;autoCreateTime"`
 	TaskID     string                `json:"task_id" gorm:"type:varchar(191);index"` // 第三方id，不一定有/ song id\ Task id
 	Platform   constant.TaskPlatform `json:"platform" gorm:"type:varchar(30);index"` // 平台
 	UserId     int                   `json:"user_id" gorm:"index"`
@@ -63,9 +64,9 @@ type Task struct {
 	Action     string                `json:"action" gorm:"type:varchar(40);index"` // 任务类型, song, lyrics, description-mode
 	Status     TaskStatus            `json:"status" gorm:"type:varchar(20);index"` // 任务状态
 	FailReason string                `json:"fail_reason"`
-	SubmitTime int64                 `json:"submit_time" gorm:"index"`
-	StartTime  int64                 `json:"start_time" gorm:"index"`
-	FinishTime int64                 `json:"finish_time" gorm:"index"`
+	SubmitTime int64                 `json:"submit_time" gorm:"type:time;precision:3;serializer:unixseconds;index"`
+	StartTime  int64                 `json:"start_time" gorm:"type:time;precision:3;serializer:unixseconds;index"`
+	FinishTime int64                 `json:"finish_time" gorm:"type:time;precision:3;serializer:unixseconds;index"`
 	Progress   string                `json:"progress" gorm:"type:varchar(20);index"`
 	Properties Properties            `json:"properties" gorm:"type:json"`
 	Username   string                `json:"username,omitempty" gorm:"-"`
@@ -304,6 +305,16 @@ type SyncTaskQueryParams struct {
 	UserIDs        []int
 }
 
+func (params SyncTaskQueryParams) filterSubmitTime(query *gorm.DB) *gorm.DB {
+	if params.StartTimestamp != 0 {
+		query = query.Where("submit_time >= ?", unixTime(params.StartTimestamp))
+	}
+	if params.EndTimestamp != 0 {
+		query = query.Where("submit_time <= ?", unixTime(params.EndTimestamp))
+	}
+	return query
+}
+
 func InitTask(platform constant.TaskPlatform, relayInfo *commonRelay.RelayInfo) *Task {
 	properties := Properties{}
 	privateData := TaskPrivateData{}
@@ -370,13 +381,7 @@ func TaskGetAllUserTask(userId int, startIdx int, num int, queryParams SyncTaskQ
 	if queryParams.Platform != "" {
 		query = query.Where("platform = ?", queryParams.Platform)
 	}
-	if queryParams.StartTimestamp != 0 {
-		// 假设您已将前端传来的时间戳转换为数据库所需的时间格式，并处理了时间戳的验证和解析
-		query = query.Where("submit_time >= ?", queryParams.StartTimestamp)
-	}
-	if queryParams.EndTimestamp != 0 {
-		query = query.Where("submit_time <= ?", queryParams.EndTimestamp)
-	}
+	query = queryParams.filterSubmitTime(query)
 
 	// 获取数据
 	// Task lists never render the persisted upstream snapshot; the dashboard
@@ -418,12 +423,7 @@ func TaskGetAllTasks(startIdx int, num int, queryParams SyncTaskQueryParams) []*
 	if queryParams.Status != "" {
 		query = query.Where("status = ?", queryParams.Status)
 	}
-	if queryParams.StartTimestamp != 0 {
-		query = query.Where("submit_time >= ?", queryParams.StartTimestamp)
-	}
-	if queryParams.EndTimestamp != 0 {
-		query = query.Where("submit_time <= ?", queryParams.EndTimestamp)
-	}
+	query = queryParams.filterSubmitTime(query)
 
 	// 获取数据
 	err = query.Omit("data").Order("id desc").Limit(num).Offset(startIdx).Find(&tasks).Error
@@ -446,7 +446,7 @@ func unfinishedTasks(tx *gorm.DB) *gorm.DB {
 func GetTimedOutUnfinishedTasks(cutoffUnix int64, limit int) []*Task {
 	var tasks []*Task
 	err := DB.Scopes(unfinishedTasks).
-		Where("submit_time < ?", cutoffUnix).
+		Where("submit_time < ?", unixTime(cutoffUnix)).
 		Order("submit_time").
 		Limit(limit).
 		Find(&tasks).Error
@@ -612,6 +612,11 @@ func (t *Task) Snapshot() taskSnapshot {
 	}
 }
 
+func (t *Task) BeforeUpdate(tx *gorm.DB) error {
+	touchUpdatedAt(tx, &t.UpdatedAt)
+	return nil
+}
+
 func (Task *Task) Update() error {
 	var err error
 	err = DB.Save(Task).Error
@@ -697,9 +702,37 @@ func TaskBulkUpdateByID(ids []int64, params map[string]any) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	return DB.Model(&Task{}).
-		Where("id in (?)", ids).
-		Updates(params).Error
+	return updateTaskColumns(DB.Model(&Task{}).Where("id IN ?", ids), params)
+}
+
+// Map updates skip GORM's serializers. Resolve each timestamp through the
+// model so Task keeps seconds and Midjourney keeps milliseconds.
+func updateTaskColumns(query *gorm.DB, params map[string]any) error {
+	if len(params) == 0 {
+		return nil
+	}
+	stmt := query.Statement
+	if err := stmt.Parse(stmt.Model); err != nil {
+		return err
+	}
+	updates := maps.Clone(params)
+	for key, value := range params {
+		field := stmt.Schema.LookUpField(key)
+		if field == nil {
+			continue
+		}
+		unit, ok := field.Serializer.(unixTimeSerializer)
+		if !ok {
+			continue
+		}
+		date, err := unit.databaseTime(field.DBName, value)
+		if err != nil {
+			return err
+		}
+		delete(updates, key)
+		updates[field.DBName] = date
+	}
+	return query.Updates(updates).Error
 }
 
 type TaskQuotaUsage struct {
@@ -732,12 +765,7 @@ func TaskCountAllTasks(queryParams SyncTaskQueryParams) int64 {
 	if queryParams.Status != "" {
 		query = query.Where("status = ?", queryParams.Status)
 	}
-	if queryParams.StartTimestamp != 0 {
-		query = query.Where("submit_time >= ?", queryParams.StartTimestamp)
-	}
-	if queryParams.EndTimestamp != 0 {
-		query = query.Where("submit_time <= ?", queryParams.EndTimestamp)
-	}
+	query = queryParams.filterSubmitTime(query)
 	_ = query.Count(&total).Error
 	return total
 }
@@ -758,12 +786,7 @@ func TaskCountAllUserTask(userId int, queryParams SyncTaskQueryParams) int64 {
 	if queryParams.Platform != "" {
 		query = query.Where("platform = ?", queryParams.Platform)
 	}
-	if queryParams.StartTimestamp != 0 {
-		query = query.Where("submit_time >= ?", queryParams.StartTimestamp)
-	}
-	if queryParams.EndTimestamp != 0 {
-		query = query.Where("submit_time <= ?", queryParams.EndTimestamp)
-	}
+	query = queryParams.filterSubmitTime(query)
 	_ = query.Count(&total).Error
 	return total
 }

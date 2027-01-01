@@ -34,13 +34,13 @@ type Channel struct {
 	Status             int     `json:"status" gorm:"default:1"`
 	Name               string  `json:"name" gorm:"index"`
 	Weight             *uint   `json:"weight" gorm:"default:0"`
-	CreatedTime        int64   `json:"created_time" gorm:"bigint"`
-	TestTime           int64   `json:"test_time" gorm:"bigint"`
+	CreatedTime        int64   `json:"created_time" gorm:"type:time;precision:3;serializer:unixseconds"`
+	TestTime           int64   `json:"test_time" gorm:"type:time;precision:3;serializer:unixseconds"`
 	ResponseTime       int     `json:"response_time"` // in milliseconds
 	BaseURL            *string `json:"base_url" gorm:"column:base_url;default:''"`
 	Other              string  `json:"other"`
 	Balance            float64 `json:"balance"` // in USD
-	BalanceUpdatedTime int64   `json:"balance_updated_time" gorm:"bigint"`
+	BalanceUpdatedTime int64   `json:"balance_updated_time" gorm:"type:time;precision:3;serializer:unixseconds"`
 	Models             string  `json:"models"`
 	Group              string  `json:"group" gorm:"type:varchar(1024);default:'default'"`
 	UsedQuota          int64   `json:"used_quota" gorm:"bigint;default:0"`

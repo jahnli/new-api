@@ -31,9 +31,9 @@ type SMTPAuditMetadata struct {
 // after its main database is ready, keeping common independent of model.
 type SMTPAuditRecord struct {
 	AttemptID          string `json:"attempt_id" gorm:"size:64;uniqueIndex"`
-	StartedAt          int64  `json:"started_at" gorm:"index"`
-	FinishedAt         int64  `json:"finished_at"`
-	DeadlineAt         int64  `json:"deadline_at" gorm:"index"`
+	StartedAt          int64  `json:"started_at" gorm:"type:time;precision:3;serializer:unixseconds;index"`
+	FinishedAt         int64  `json:"finished_at" gorm:"type:time;precision:3;serializer:unixseconds"`
+	DeadlineAt         int64  `json:"deadline_at" gorm:"type:time;precision:3;serializer:unixseconds;index"`
 	DurationMS         int64  `json:"duration_ms"`
 	Status             string `json:"status" gorm:"size:16;index"`
 	Purpose            string `json:"purpose" gorm:"size:64;index"`

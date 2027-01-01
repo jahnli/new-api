@@ -45,10 +45,10 @@ type UserAccessToken struct {
 	TokenHash  string `json:"token_ref" gorm:"type:varchar(64);uniqueIndex"`
 	TokenHint  string `json:"token_hint" gorm:"type:varchar(8)"`
 	Scopes     string `json:"-" gorm:"type:varchar(2048)"`
-	ExpiresAt  int64  `json:"expires_at" gorm:"type:bigint;index"`
-	LastUsedAt int64  `json:"last_used_at" gorm:"type:bigint"`
+	ExpiresAt  int64  `json:"expires_at" gorm:"type:time;precision:3;serializer:unixseconds;index"`
+	LastUsedAt int64  `json:"last_used_at" gorm:"type:time;precision:3;serializer:unixseconds"`
 	LastUsedIp string `json:"last_used_ip" gorm:"type:varchar(64)"`
-	CreatedAt  int64  `json:"created_at" gorm:"type:bigint"`
+	CreatedAt  int64  `json:"created_at" gorm:"type:time;precision:3;serializer:unixseconds;autoCreateTime"`
 }
 
 func (UserAccessToken) TableName() string {
@@ -194,8 +194,8 @@ func TouchUserAccessToken(id int, ip string, now int64) error {
 		ip = ip[:64]
 	}
 	return DB.Model(&UserAccessToken{}).
-		Where("id = ? AND last_used_at < ?", id, now-userAccessTokenTouchIntervalSecs).
-		Updates(map[string]any{"last_used_at": now, "last_used_ip": ip}).Error
+		Where("id = ? AND last_used_at < ?", id, unixTime(now-userAccessTokenTouchIntervalSecs)).
+		Updates(map[string]any{"last_used_at": unixTime(now), "last_used_ip": ip}).Error
 }
 
 // DeleteExpiredUserAccessTokens removes tokens that expired before the cutoff.
@@ -204,7 +204,7 @@ func DeleteExpiredUserAccessTokens(before int64) error {
 	for {
 		var ids []int
 		if err := DB.Model(&UserAccessToken{}).
-			Where("expires_at > 0 AND expires_at < ?", before).
+			Where("expires_at > ? AND expires_at < ?", unixTime(0), unixTime(before)).
 			Order("id").Limit(userAccessTokenCleanupBatchSize).Pluck("id", &ids).Error; err != nil {
 			return err
 		}

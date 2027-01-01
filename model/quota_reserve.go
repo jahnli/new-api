@@ -152,7 +152,7 @@ func applyTokenQuotaDelta(tx *gorm.DB, id, delta int) error {
 		map[string]any{
 			"remain_quota":  gorm.Expr("remain_quota + ?", delta),
 			"used_quota":    gorm.Expr("used_quota - ?", delta),
-			"accessed_time": common.GetTimestamp(),
+			"accessed_time": unixTime(common.GetTimestamp()),
 		},
 	)
 	if result.Error != nil {
@@ -177,7 +177,7 @@ func reserveTokenQuotaDB(id int, quota int) (bool, error) {
 		Updates(map[string]any{
 			"remain_quota":  gorm.Expr("remain_quota - ?", quota),
 			"used_quota":    gorm.Expr("used_quota + ?", quota),
-			"accessed_time": common.GetTimestamp(),
+			"accessed_time": unixTime(common.GetTimestamp()),
 		})
 	return result.RowsAffected == 1, result.Error
 }

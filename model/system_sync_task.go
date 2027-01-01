@@ -123,7 +123,7 @@ func FinishSyncTasks(taskType string, throughID int64, state any) error {
 			"status":     SystemTaskStatusSucceeded,
 			"state":      stateText,
 			"error":      "",
-			"updated_at": common.GetTimestamp(),
+			"updated_at": unixTime(common.GetTimestamp()),
 		}).Error
 }
 
@@ -143,6 +143,6 @@ func UpdateSyncTaskProgress(task *SystemTask, state any, errorMessage string) er
 		Updates(map[string]any{
 			"state":      stateText,
 			"error":      errorMessage,
-			"updated_at": common.GetTimestamp(),
+			"updated_at": unixTime(common.GetTimestamp()),
 		}).Error
 }

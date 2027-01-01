@@ -202,8 +202,8 @@ type SubscriptionPlan struct {
 	QuotaResetPeriod        string `json:"quota_reset_period" gorm:"type:varchar(16);default:'never'"`
 	QuotaResetCustomSeconds int64  `json:"quota_reset_custom_seconds" gorm:"type:bigint;default:0"`
 
-	CreatedAt int64 `json:"created_at" gorm:"bigint"`
-	UpdatedAt int64 `json:"updated_at" gorm:"bigint"`
+	CreatedAt int64 `json:"created_at" gorm:"type:time;precision:3;serializer:unixseconds;autoCreateTime"`
+	UpdatedAt int64 `json:"updated_at" gorm:"type:time;precision:3;serializer:unixseconds;autoUpdateTime:false"`
 }
 
 func (p *SubscriptionPlan) BeforeCreate(tx *gorm.DB) error {
@@ -214,7 +214,7 @@ func (p *SubscriptionPlan) BeforeCreate(tx *gorm.DB) error {
 }
 
 func (p *SubscriptionPlan) BeforeUpdate(tx *gorm.DB) error {
-	p.UpdatedAt = common.GetTimestamp()
+	touchUpdatedAt(tx, &p.UpdatedAt)
 	return nil
 }
 
@@ -279,8 +279,8 @@ type SubscriptionOrder struct {
 	PaymentMethod   string `json:"payment_method" gorm:"type:varchar(50)"`
 	PaymentProvider string `json:"payment_provider" gorm:"type:varchar(50);default:''"`
 	Status          string `json:"status"`
-	CreateTime      int64  `json:"create_time"`
-	CompleteTime    int64  `json:"complete_time"`
+	CreateTime      int64  `json:"create_time" gorm:"type:time;precision:3;serializer:unixseconds"`
+	CompleteTime    int64  `json:"complete_time" gorm:"type:time;precision:3;serializer:unixseconds"`
 
 	ProviderPayload string `json:"provider_payload" gorm:"type:text"`
 }
@@ -329,14 +329,14 @@ type UserSubscription struct {
 	AmountTotal int64 `json:"amount_total" gorm:"type:bigint;not null;default:0"`
 	AmountUsed  int64 `json:"amount_used" gorm:"type:bigint;not null;default:0"`
 
-	StartTime int64  `json:"start_time" gorm:"bigint"`
-	EndTime   int64  `json:"end_time" gorm:"bigint;index;index:idx_user_sub_active,priority:3"`
+	StartTime int64  `json:"start_time" gorm:"type:time;precision:3;serializer:unixseconds"`
+	EndTime   int64  `json:"end_time" gorm:"type:time;precision:3;serializer:unixseconds;index;index:idx_user_sub_active,priority:3"`
 	Status    string `json:"status" gorm:"type:varchar(32);index;index:idx_user_sub_active,priority:2"` // active/expired/cancelled
 
 	Source string `json:"source" gorm:"type:varchar(32);default:'order'"` // order/admin
 
-	LastResetTime int64 `json:"last_reset_time" gorm:"type:bigint;default:0"`
-	NextResetTime int64 `json:"next_reset_time" gorm:"type:bigint;default:0;index"`
+	LastResetTime int64 `json:"last_reset_time" gorm:"type:time;precision:3;serializer:unixseconds"`
+	NextResetTime int64 `json:"next_reset_time" gorm:"type:time;precision:3;serializer:unixseconds;index"`
 
 	UpgradeGroup  string `json:"upgrade_group" gorm:"type:varchar(64);default:''"`
 	PrevUserGroup string `json:"prev_user_group" gorm:"type:varchar(64);default:''"`
@@ -347,8 +347,8 @@ type UserSubscription struct {
 	// Whether wallet fallback is allowed after this subscription's quota is exhausted (snapshot from plan)
 	AllowWalletOverflow bool `json:"allow_wallet_overflow"`
 
-	CreatedAt int64 `json:"created_at" gorm:"bigint"`
-	UpdatedAt int64 `json:"updated_at" gorm:"bigint"`
+	CreatedAt int64 `json:"created_at" gorm:"type:time;precision:3;serializer:unixseconds;autoCreateTime"`
+	UpdatedAt int64 `json:"updated_at" gorm:"type:time;precision:3;serializer:unixseconds;autoUpdateTime:false"`
 }
 
 func (s *UserSubscription) BeforeCreate(tx *gorm.DB) error {
@@ -362,7 +362,7 @@ func (s *UserSubscription) BeforeCreate(tx *gorm.DB) error {
 }
 
 func (s *UserSubscription) BeforeUpdate(tx *gorm.DB) error {
-	s.UpdatedAt = common.GetTimestamp()
+	touchUpdatedAt(tx, &s.UpdatedAt)
 	return nil
 }
 
@@ -529,7 +529,7 @@ func downgradeUserGroupForSubscriptionTx(tx *gorm.DB, sub *UserSubscription, now
 	// If another active upgraded subscription exists, keep the current group.
 	var activeSub UserSubscription
 	activeQuery := tx.Where("user_id = ? AND status = ? AND end_time > ? AND id <> ? AND upgrade_group <> ''",
-		sub.UserId, "active", now, sub.Id).
+		sub.UserId, "active", unixTime(now), sub.Id).
 		Order("end_time desc, id desc").
 		Limit(1).
 		Find(&activeSub)
@@ -826,7 +826,7 @@ func adminBindSubscription(userId int, planId int, sourceNote string, includeDel
 		replacementPremiumUsed := int64(0)
 		var replacedSubscriptions []UserSubscription
 		if replaceActivePlanSubscription {
-			now := GetDBTimestamp()
+			now := unixTime(GetDBTimestamp())
 			var activeSubscriptions []UserSubscription
 			if err := lockForUpdate(tx).
 				Where("user_id = ? AND plan_id = ? AND status = ? AND start_time <= ? AND end_time > ?", userId, planId, "active", now, now).
@@ -879,7 +879,7 @@ func adminBindSubscription(userId int, planId int, sourceNote string, includeDel
 				"prev_user_group":     replacementPreviousGroup,
 				"amount_used":         replacementAmountUsed,
 				"premium_amount_used": replacementPremiumUsed,
-				"updated_at":          common.GetTimestamp(),
+				"updated_at":          unixTime(common.GetTimestamp()),
 			}).Error
 		}
 		if err == nil {
@@ -1092,7 +1092,7 @@ func GetAllActiveUserSubscriptions(userId int) ([]SubscriptionSummary, error) {
 	if userId <= 0 {
 		return nil, errors.New("invalid userId")
 	}
-	now := common.GetTimestamp()
+	now := unixTime(common.GetTimestamp())
 	var subs []UserSubscription
 	err := DB.Where("user_id = ? AND status = ? AND end_time > ?", userId, "active", now).
 		Order("end_time desc, id desc").
@@ -1109,7 +1109,7 @@ func HasActiveUserSubscription(userId int) (bool, error) {
 	if userId <= 0 {
 		return false, errors.New("invalid userId")
 	}
-	now := common.GetTimestamp()
+	now := unixTime(common.GetTimestamp())
 	var count int64
 	if err := DB.Model(&UserSubscription{}).
 		Where("user_id = ? AND status = ? AND end_time > ?", userId, "active", now).
@@ -1126,7 +1126,7 @@ func UserActiveSubscriptionsAllowWalletOverflow(userId int) (bool, error) {
 	if userId <= 0 {
 		return false, errors.New("invalid userId")
 	}
-	now := common.GetTimestamp()
+	now := unixTime(common.GetTimestamp())
 	var strictCount int64
 	if err := DB.Model(&UserSubscription{}).
 		Where("user_id = ? AND status = ? AND end_time > ? AND allow_wallet_overflow = ?",
@@ -1247,8 +1247,8 @@ func AdminInvalidateUserSubscription(userSubscriptionId int) (*common.Message, e
 		userId = sub.UserId
 		if err := tx.Model(&sub).Updates(map[string]any{
 			"status":     "cancelled",
-			"end_time":   now,
-			"updated_at": now,
+			"end_time":   unixTime(now),
+			"updated_at": unixTime(now),
 		}).Error; err != nil {
 			return err
 		}
@@ -1382,7 +1382,7 @@ func adminResetUserSubscriptionsByPlanTx(tx *gorm.DB, userId int, plan *Subscrip
 	}
 	var subs []UserSubscription
 	if err := lockForUpdate(tx).
-		Where("user_id = ? AND plan_id = ? AND status = ? AND end_time > ?", userId, plan.Id, "active", now).
+		Where("user_id = ? AND plan_id = ? AND status = ? AND end_time > ?", userId, plan.Id, "active", unixTime(now)).
 		Order("end_time asc, id asc").
 		Find(&subs).Error; err != nil {
 		return nil, err
@@ -1404,7 +1404,7 @@ func adminResetPlanSubscriptionsTx(tx *gorm.DB, plan *SubscriptionPlan, now int6
 	}
 	var subs []UserSubscription
 	if err := lockForUpdate(tx).
-		Where("plan_id = ? AND status = ? AND end_time > ?", plan.Id, "active", now).
+		Where("plan_id = ? AND status = ? AND end_time > ?", plan.Id, "active", unixTime(now)).
 		Order("user_id asc, end_time asc, id asc").
 		Find(&subs).Error; err != nil {
 		return nil, err
@@ -1471,9 +1471,9 @@ func ExpireDueSubscriptions(limit int) (int, error) {
 	if limit <= 0 {
 		limit = 200
 	}
-	now := GetDBTimestamp()
+	now := unixTime(GetDBTimestamp())
 	var subs []UserSubscription
-	if err := DB.Where("status = ? AND end_time > 0 AND end_time <= ?", "active", now).
+	if err := DB.Where("status = ? AND end_time > ? AND end_time <= ?", "active", unixTime(0), now).
 		Order("end_time asc, id asc").
 		Limit(limit).
 		Find(&subs).Error; err != nil {
@@ -1498,10 +1498,10 @@ func ExpireDueSubscriptions(limit int) (int, error) {
 			}
 
 			res := tx.Model(&UserSubscription{}).
-				Where("user_id = ? AND status = ? AND end_time > 0 AND end_time <= ?", userId, "active", now).
+				Where("user_id = ? AND status = ? AND end_time > ? AND end_time <= ?", userId, "active", unixTime(0), now).
 				Updates(map[string]any{
 					"status":     "expired",
-					"updated_at": common.GetTimestamp(),
+					"updated_at": unixTime(common.GetTimestamp()),
 				})
 			if res.Error != nil {
 				return res.Error
@@ -1578,8 +1578,8 @@ type SubscriptionPreConsumeRecord struct {
 	UserSubscriptionId int    `json:"user_subscription_id" gorm:"index"`
 	PreConsumed        int64  `json:"pre_consumed" gorm:"type:bigint;not null;default:0"`
 	Status             string `json:"status" gorm:"type:varchar(32);index"` // consumed/refunded
-	CreatedAt          int64  `json:"created_at" gorm:"bigint"`
-	UpdatedAt          int64  `json:"updated_at" gorm:"bigint;index"`
+	CreatedAt          int64  `json:"created_at" gorm:"type:time;precision:3;serializer:unixseconds;autoCreateTime"`
+	UpdatedAt          int64  `json:"updated_at" gorm:"type:time;precision:3;serializer:unixseconds;index;autoUpdateTime:false"`
 }
 
 func (r *SubscriptionPreConsumeRecord) BeforeCreate(tx *gorm.DB) error {
@@ -1590,7 +1590,7 @@ func (r *SubscriptionPreConsumeRecord) BeforeCreate(tx *gorm.DB) error {
 }
 
 func (r *SubscriptionPreConsumeRecord) BeforeUpdate(tx *gorm.DB) error {
-	r.UpdatedAt = common.GetTimestamp()
+	touchUpdatedAt(tx, &r.UpdatedAt)
 	return nil
 }
 
@@ -1690,7 +1690,7 @@ func PreConsumeUserSubscription(requestId string, userId int, modelName string, 
 		premium := policy.FirstEnabledAt > 0 && slices.Contains(policy.ModelNames, modelName)
 		var subs []UserSubscription
 		now := GetDBTimestamp()
-		if err := lockForUpdate(tx).Where("user_id = ? AND status = ? AND end_time > ?", userId, "active", now).Order("end_time asc, id asc").Find(&subs).Error; err != nil {
+		if err := lockForUpdate(tx).Where("user_id = ? AND status = ? AND end_time > ?", userId, "active", unixTime(now)).Order("end_time asc, id asc").Find(&subs).Error; err != nil {
 			return err
 		}
 		if len(subs) == 0 {
@@ -1815,7 +1815,7 @@ func ResetDueSubscriptions(limit int) (int, error) {
 	}
 	now := GetDBTimestamp()
 	var subs []UserSubscription
-	if err := DB.Where("next_reset_time > 0 AND next_reset_time <= ? AND status = ?", now, "active").
+	if err := DB.Where("next_reset_time > ? AND next_reset_time <= ? AND status = ?", unixTime(0), unixTime(now), "active").
 		Order("next_reset_time asc").
 		Limit(limit).
 		Find(&subs).Error; err != nil {
@@ -1834,7 +1834,7 @@ func ResetDueSubscriptions(limit int) (int, error) {
 		err = DB.Transaction(func(tx *gorm.DB) error {
 			var locked UserSubscription
 			if err := lockForUpdate(tx).
-				Where("id = ? AND next_reset_time > 0 AND next_reset_time <= ?", subCopy.Id, now).
+				Where("id = ? AND next_reset_time > ? AND next_reset_time <= ?", subCopy.Id, unixTime(0), unixTime(now)).
 				First(&locked).Error; err != nil {
 				return nil
 			}
@@ -1857,7 +1857,7 @@ func CleanupSubscriptionPreConsumeRecords(olderThanSeconds int64) (int64, error)
 		olderThanSeconds = 7 * 24 * 3600
 	}
 	cutoff := GetDBTimestamp() - olderThanSeconds
-	res := DB.Where("updated_at < ? AND billing_context IS NULL AND status = ?", cutoff, "refunded").Delete(&SubscriptionPreConsumeRecord{})
+	res := DB.Where("updated_at < ? AND billing_context IS NULL AND status = ?", unixTime(cutoff), "refunded").Delete(&SubscriptionPreConsumeRecord{})
 	return res.RowsAffected, res.Error
 }
 

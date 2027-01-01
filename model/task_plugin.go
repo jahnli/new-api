@@ -95,7 +95,7 @@ type TaskPlugin struct {
 	Icon      LongText `json:"-"`
 	Enabled   bool     `json:"enabled" gorm:"not null"`
 	Active    bool     `json:"active" gorm:"not null;index"`
-	CreatedAt int64    `json:"created_at" gorm:"not null"`
+	CreatedAt int64    `json:"created_at" gorm:"type:time;precision:3;serializer:unixseconds;not null;autoCreateTime"`
 	Remark    string   `json:"remark" gorm:"type:text"`
 }
 

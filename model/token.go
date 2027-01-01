@@ -17,9 +17,9 @@ type Token struct {
 	Key                string         `json:"key" gorm:"type:varchar(128);uniqueIndex"`
 	Status             int            `json:"status" gorm:"default:1"`
 	Name               string         `json:"name" gorm:"index" `
-	CreatedTime        int64          `json:"created_time" gorm:"bigint"`
-	AccessedTime       int64          `json:"accessed_time" gorm:"bigint"`
-	ExpiredTime        int64          `json:"expired_time" gorm:"bigint;default:-1"` // -1 means never expired
+	CreatedTime        int64          `json:"created_time" gorm:"type:time;precision:3;serializer:unixseconds"`
+	AccessedTime       int64          `json:"accessed_time" gorm:"type:time;precision:3;serializer:unixseconds"`
+	ExpiredTime        int64          `json:"expired_time" gorm:"type:time;precision:3;serializer:unixseconds"` // -1 means never expired
 	RemainQuota        int            `json:"remain_quota" gorm:"default:0"`
 	UnlimitedQuota     bool           `json:"unlimited_quota"`
 	ModelLimitsEnabled bool           `json:"model_limits_enabled"`
@@ -34,6 +34,14 @@ type Token struct {
 	AllowUserQuotaQuery bool   `json:"allow_user_quota_query"`
 	CacheExpiresAt      int64  `json:"-" gorm:"-"`
 	CacheMAC            string `json:"-" gorm:"-"`
+}
+
+// Preserve the original create-time default without a numeric SQL default.
+func (token *Token) BeforeCreate(_ *gorm.DB) error {
+	if token.ExpiredTime == 0 {
+		token.ExpiredTime = -1
+	}
+	return nil
 }
 
 func (token *Token) GetAutoGroups() ([]string, error) {
@@ -404,7 +412,7 @@ func increaseTokenQuota(db *gorm.DB, id, quota int) error {
 		map[string]any{
 			"remain_quota":  gorm.Expr("remain_quota + ?", quota),
 			"used_quota":    gorm.Expr("used_quota - ?", quota),
-			"accessed_time": common.GetTimestamp(),
+			"accessed_time": unixTime(common.GetTimestamp()),
 		},
 	).Error
 }
@@ -432,7 +440,7 @@ func decreaseTokenQuota(id int, quota int) (err error) {
 		map[string]any{
 			"remain_quota":  gorm.Expr("remain_quota - ?", quota),
 			"used_quota":    gorm.Expr("used_quota + ?", quota),
-			"accessed_time": common.GetTimestamp(),
+			"accessed_time": unixTime(common.GetTimestamp()),
 		},
 	).Error
 	return err

@@ -81,8 +81,8 @@ type PrefillGroup struct {
 	Type        string         `json:"type" gorm:"size:32;index;not null"`
 	Items       JSONValue      `json:"items" gorm:"type:json"`
 	Description string         `json:"description,omitempty" gorm:"type:varchar(255)"`
-	CreatedTime int64          `json:"created_time" gorm:"bigint"`
-	UpdatedTime int64          `json:"updated_time" gorm:"bigint"`
+	CreatedTime int64          `json:"created_time" gorm:"type:time;precision:3;serializer:unixseconds"`
+	UpdatedTime int64          `json:"updated_time" gorm:"type:time;precision:3;serializer:unixseconds"`
 	DeletedAt   gorm.DeletedAt `json:"-" gorm:"index"`
 }
 

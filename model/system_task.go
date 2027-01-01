@@ -52,16 +52,16 @@ type SystemTask struct {
 	Result    string           `json:"result" gorm:"type:text"`
 	Error     string           `json:"error" gorm:"type:text"`
 	LockedBy  string           `json:"locked_by" gorm:"type:varchar(128);index"`
-	CreatedAt int64            `json:"created_at" gorm:"bigint;index"`
-	UpdatedAt int64            `json:"updated_at" gorm:"bigint;index"`
+	CreatedAt int64            `json:"created_at" gorm:"type:time;precision:3;serializer:unixseconds;index;autoCreateTime"`
+	UpdatedAt int64            `json:"updated_at" gorm:"type:time;precision:3;serializer:unixseconds;index;autoUpdateTime:false;autoCreateTime"`
 }
 
 type SystemTaskLock struct {
 	Type        string `json:"type" gorm:"type:varchar(64);primaryKey"`
 	TaskID      string `json:"task_id" gorm:"type:varchar(64);index"`
 	LockedBy    string `json:"locked_by" gorm:"type:varchar(128);index"`
-	LockedUntil int64  `json:"locked_until" gorm:"bigint;index"`
-	UpdatedAt   int64  `json:"updated_at" gorm:"bigint;index"`
+	LockedUntil int64  `json:"locked_until" gorm:"type:time;precision:3;serializer:unixseconds;index"`
+	UpdatedAt   int64  `json:"updated_at" gorm:"type:time;precision:3;serializer:unixseconds;index;autoUpdateTime:false;autoCreateTime"`
 }
 
 type SystemTaskResponse struct {
@@ -375,7 +375,7 @@ func DeleteFinishedSystemTasks(ctx context.Context, cutoff int64) (int64, error)
 		if err := ctx.Err(); err != nil {
 			return deleted, err
 		}
-		query := DB.Model(&SystemTask{}).Where("status IN ? AND updated_at < ?", []SystemTaskStatus{SystemTaskStatusSucceeded, SystemTaskStatusFailed}, cutoff)
+		query := DB.Model(&SystemTask{}).Where("status IN ? AND updated_at < ?", []SystemTaskStatus{SystemTaskStatusSucceeded, SystemTaskStatusFailed}, unixTime(cutoff))
 		if len(newestIDs) > 0 {
 			query = query.Where("id NOT IN ?", newestIDs)
 		}
@@ -424,7 +424,7 @@ func ClaimSystemTask(id int64, taskType string, runnerID string, lockUntil int64
 		Updates(map[string]any{
 			"status":     SystemTaskStatusRunning,
 			"locked_by":  runnerID,
-			"updated_at": now,
+			"updated_at": unixTime(now),
 		})
 	if result.Error != nil {
 		_ = ReleaseSystemTaskLock(task.TaskID, runnerID)
@@ -466,12 +466,12 @@ func acquireSystemTaskLock(taskType string, taskID string, lockedBy string, now 
 	}
 
 	result := DB.Model(&SystemTaskLock{}).
-		Where("type = ? AND locked_until < ?", taskType, now).
+		Where("type = ? AND locked_until < ?", taskType, unixTime(now)).
 		Updates(map[string]any{
 			"task_id":      taskID,
 			"locked_by":    lockedBy,
-			"locked_until": lockUntil,
-			"updated_at":   now,
+			"locked_until": unixTime(lockUntil),
+			"updated_at":   unixTime(now),
 		})
 	if result.Error != nil {
 		return false, "", result.Error
@@ -487,7 +487,7 @@ func UpdateSystemTaskState(taskID string, lockedBy string, state any) error {
 	if err != nil {
 		return err
 	}
-	now := common.GetTimestamp()
+	now := unixTime(common.GetTimestamp())
 	result := DB.Model(&SystemTask{}).
 		Where("task_id = ? AND status = ? AND locked_by = ?", taskID, SystemTaskStatusRunning, lockedBy).
 		Where("EXISTS (SELECT 1 FROM system_task_locks WHERE system_task_locks.task_id = system_tasks.task_id AND system_task_locks.locked_by = ? AND system_task_locks.locked_until >= ?)", lockedBy, now).
@@ -521,11 +521,11 @@ func UpdateSystemTaskState(taskID string, lockedBy string, state any) error {
 }
 
 func RenewSystemTaskLock(taskID string, lockedBy string, lockUntil int64) error {
-	now := common.GetTimestamp()
+	now := unixTime(common.GetTimestamp())
 	result := DB.Model(&SystemTaskLock{}).
 		Where("task_id = ? AND locked_by = ? AND locked_until >= ?", taskID, lockedBy, now).
 		Updates(map[string]any{
-			"locked_until": lockUntil,
+			"locked_until": unixTime(lockUntil),
 			"updated_at":   now,
 		})
 	if result.Error != nil {
@@ -544,21 +544,21 @@ func MarkSystemTaskLeaseExpired(taskID string) error {
 			"status":     SystemTaskStatusFailed,
 			"active_key": nil,
 			"error":      "task lease expired",
-			"updated_at": common.GetTimestamp(),
+			"updated_at": unixTime(common.GetTimestamp()),
 		})
 	return result.Error
 }
 
 func ExpireStaleSystemTaskLocks(now int64) error {
 	var locks []*SystemTaskLock
-	if err := DB.Where("locked_until < ?", now).Find(&locks).Error; err != nil {
+	if err := DB.Where("locked_until < ?", unixTime(now)).Find(&locks).Error; err != nil {
 		return err
 	}
 	for _, lock := range locks {
 		if err := MarkSystemTaskLeaseExpired(lock.TaskID); err != nil {
 			return err
 		}
-		result := DB.Where("type = ? AND task_id = ? AND locked_by = ? AND locked_until < ?", lock.Type, lock.TaskID, lock.LockedBy, now).
+		result := DB.Where("type = ? AND task_id = ? AND locked_by = ? AND locked_until < ?", lock.Type, lock.TaskID, lock.LockedBy, unixTime(now)).
 			Delete(&SystemTaskLock{})
 		if result.Error != nil {
 			return result.Error
@@ -569,13 +569,13 @@ func ExpireStaleSystemTaskLocks(now int64) error {
 	// Under READ COMMITTED this statement can see a row another node has just
 	// claimed without seeing its lock, so recently claimed rows are left alone.
 	return DB.Model(&SystemTask{}).
-		Where("status = ? AND updated_at < ?", SystemTaskStatusRunning, now-systemTaskLocklessGraceSeconds).
+		Where("status = ? AND updated_at < ?", SystemTaskStatusRunning, unixTime(now-systemTaskLocklessGraceSeconds)).
 		Where("task_id NOT IN (?)", DB.Model(&SystemTaskLock{}).Select("task_id")).
 		Updates(map[string]any{
 			"status":     SystemTaskStatusFailed,
 			"active_key": nil,
 			"error":      "task lease expired",
-			"updated_at": now,
+			"updated_at": unixTime(now),
 		}).Error
 }
 
@@ -589,7 +589,7 @@ func FinishSystemTask(taskID string, lockedBy string, status SystemTaskStatus, r
 	if err != nil {
 		return err
 	}
-	now := common.GetTimestamp()
+	now := unixTime(common.GetTimestamp())
 	result := DB.Model(&SystemTask{}).
 		Where("task_id = ? AND status = ? AND locked_by = ?", taskID, SystemTaskStatusRunning, lockedBy).
 		Where("EXISTS (SELECT 1 FROM system_task_locks WHERE system_task_locks.task_id = system_tasks.task_id AND system_task_locks.locked_by = ? AND system_task_locks.locked_until >= ?)", lockedBy, now).

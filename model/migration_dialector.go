@@ -4,12 +4,27 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/glebarez/sqlite"
 	"github.com/shopspring/decimal"
 	"gorm.io/driver/mysql"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/schema"
 )
+
+func (d sqliteDialector) Migrator(db *gorm.DB) gorm.Migrator {
+	m := d.Dialector.Migrator(db).(sqlite.Migrator)
+	m.Migrator.Config.Dialector = d
+	return m
+}
+
+// The SQLite driver decodes DATETIME, but treats an explicit TIME as text.
+func (d sqliteDialector) DataTypeOf(field *schema.Field) string {
+	if field.DataType == schema.Time {
+		return "datetime"
+	}
+	return d.Dialector.DataTypeOf(field)
+}
 
 // Embed the concrete dialectors to customize schema reconciliation while
 // retaining transaction/savepoint and other optional GORM interfaces.

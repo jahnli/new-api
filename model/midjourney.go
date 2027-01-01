@@ -1,5 +1,11 @@
 package model
 
+import (
+	"strconv"
+
+	"gorm.io/gorm"
+)
+
 type Midjourney struct {
 	Id          int    `json:"id"`
 	Code        int    `json:"code"`
@@ -10,9 +16,9 @@ type Midjourney struct {
 	PromptEn    string `json:"prompt_en"`
 	Description string `json:"description"`
 	State       string `json:"state"`
-	SubmitTime  int64  `json:"submit_time" gorm:"index"`
-	StartTime   int64  `json:"start_time" gorm:"index"`
-	FinishTime  int64  `json:"finish_time" gorm:"index"`
+	SubmitTime  int64  `json:"submit_time" gorm:"type:time;precision:3;serializer:unixmillis;index"`
+	StartTime   int64  `json:"start_time" gorm:"type:time;precision:3;serializer:unixmillis;index"`
+	FinishTime  int64  `json:"finish_time" gorm:"type:time;precision:3;serializer:unixmillis;index"`
 	ImageUrl    string `json:"image_url"`
 	VideoUrl    string `json:"video_url"`
 	VideoUrls   string `json:"video_urls"`
@@ -36,6 +42,25 @@ type TaskQueryParams struct {
 	EndTimestamp   string
 }
 
+// Midjourney exposes millisecond Unix timestamps, including an explicit zero.
+func (params TaskQueryParams) filterSubmitTime(query *gorm.DB) *gorm.DB {
+	if params.StartTimestamp != "" {
+		start, err := strconv.ParseInt(params.StartTimestamp, 10, 64)
+		if err != nil {
+			return query.Where("1 = 0")
+		}
+		query = query.Where("submit_time >= ?", unixMillis(start))
+	}
+	if params.EndTimestamp != "" {
+		end, err := strconv.ParseInt(params.EndTimestamp, 10, 64)
+		if err != nil {
+			return query.Where("1 = 0")
+		}
+		query = query.Where("submit_time <= ?", unixMillis(end))
+	}
+	return query
+}
+
 func GetAllUserTask(userId int, startIdx int, num int, queryParams TaskQueryParams) []*Midjourney {
 	var tasks []*Midjourney
 	var err error
@@ -46,13 +71,7 @@ func GetAllUserTask(userId int, startIdx int, num int, queryParams TaskQueryPara
 	if queryParams.MjID != "" {
 		query = query.Where("mj_id = ?", queryParams.MjID)
 	}
-	if queryParams.StartTimestamp != "" {
-		// 假设您已将前端传来的时间戳转换为数据库所需的时间格式，并处理了时间戳的验证和解析
-		query = query.Where("submit_time >= ?", queryParams.StartTimestamp)
-	}
-	if queryParams.EndTimestamp != "" {
-		query = query.Where("submit_time <= ?", queryParams.EndTimestamp)
-	}
+	query = queryParams.filterSubmitTime(query)
 
 	// 获取数据
 	err = query.Order("id desc").Limit(num).Offset(startIdx).Find(&tasks).Error
@@ -77,12 +96,7 @@ func GetAllTasks(startIdx int, num int, queryParams TaskQueryParams) []*Midjourn
 	if queryParams.MjID != "" {
 		query = query.Where("mj_id = ?", queryParams.MjID)
 	}
-	if queryParams.StartTimestamp != "" {
-		query = query.Where("submit_time >= ?", queryParams.StartTimestamp)
-	}
-	if queryParams.EndTimestamp != "" {
-		query = query.Where("submit_time <= ?", queryParams.EndTimestamp)
-	}
+	query = queryParams.filterSubmitTime(query)
 
 	// 获取数据
 	err = query.Order("id desc").Limit(num).Offset(startIdx).Find(&tasks).Error
@@ -200,15 +214,11 @@ func (midjourney *Midjourney) UpdateWithStatus(fromStatus string) (bool, error) 
 }
 
 func MjBulkUpdate(mjIds []string, params map[string]any) error {
-	return DB.Model(&Midjourney{}).
-		Where("mj_id in (?)", mjIds).
-		Updates(params).Error
+	return updateTaskColumns(DB.Model(&Midjourney{}).Where("mj_id IN ?", mjIds), params)
 }
 
 func MjBulkUpdateByTaskIds(taskIDs []int, params map[string]any) error {
-	return DB.Model(&Midjourney{}).
-		Where("id in (?)", taskIDs).
-		Updates(params).Error
+	return updateTaskColumns(DB.Model(&Midjourney{}).Where("id IN ?", taskIDs), params)
 }
 
 // CountAllTasks returns total midjourney tasks for admin query
@@ -221,12 +231,7 @@ func CountAllTasks(queryParams TaskQueryParams) int64 {
 	if queryParams.MjID != "" {
 		query = query.Where("mj_id = ?", queryParams.MjID)
 	}
-	if queryParams.StartTimestamp != "" {
-		query = query.Where("submit_time >= ?", queryParams.StartTimestamp)
-	}
-	if queryParams.EndTimestamp != "" {
-		query = query.Where("submit_time <= ?", queryParams.EndTimestamp)
-	}
+	query = queryParams.filterSubmitTime(query)
 	_ = query.Count(&total).Error
 	return total
 }
@@ -238,12 +243,7 @@ func CountAllUserTask(userId int, queryParams TaskQueryParams) int64 {
 	if queryParams.MjID != "" {
 		query = query.Where("mj_id = ?", queryParams.MjID)
 	}
-	if queryParams.StartTimestamp != "" {
-		query = query.Where("submit_time >= ?", queryParams.StartTimestamp)
-	}
-	if queryParams.EndTimestamp != "" {
-		query = query.Where("submit_time <= ?", queryParams.EndTimestamp)
-	}
+	query = queryParams.filterSubmitTime(query)
 	_ = query.Count(&total).Error
 	return total
 }

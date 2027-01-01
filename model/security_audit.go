@@ -111,7 +111,7 @@ func GenerateOffHoursWindows(startTs, endTs int64, startHour, endHour int, loc *
 	return windows, nil
 }
 
-// offHoursDayBucketExpr 天桶表达式:(created_at - anchor) 整除 86400,含一个 anchor 占位参数。
+// offHoursDayBucketExpr 在子查询投影出的 Unix 秒上按 (created_at - anchor) 整除 86400。
 // 窗口长度 < 24h 且逐日 BucketStart 等差 86400,故桶号即窗口下标,不依赖数据库时区函数。
 // 注意 MySQL 不能用 CAST(x AS SIGNED) 截断——它是四舍五入。
 func offHoursDayBucketExpr() string {
@@ -154,19 +154,23 @@ func GetOffHoursUsage(startTs, endTs int64, startHour, endHour int, username str
 
 	anchor := windows[0].BucketStart
 	var sb strings.Builder
-	args := make([]interface{}, 0, 4+2*len(windows))
+	args := make([]any, 0, 4+2*len(windows))
 	sb.WriteString("SELECT user_id, username, ")
 	sb.WriteString(offHoursDayBucketExpr())
 	args = append(args, anchor)
 	sb.WriteString(" AS day_bucket, model_name, ip, COUNT(*) AS req_count, COALESCE(SUM(quota), 0) AS total_quota, ")
-	sb.WriteString("MIN(created_at) AS first_ts, MAX(created_at) AS last_ts FROM logs WHERE type = ? AND created_at >= ? AND created_at < ? AND (")
-	args = append(args, LogTypeConsume, windows[0].Start, windows[len(windows)-1].End)
+	// Apply the indexed date ranges before projecting Unix seconds for the
+	// window arithmetic and first/last timestamps returned by the API.
+	sb.WriteString("MIN(created_at) AS first_ts, MAX(created_at) AS last_ts FROM (SELECT user_id, username, model_name, ip, quota, ")
+	sb.WriteString(unixSecondsExpr(common.LogDatabaseType(), "logs.created_at"))
+	sb.WriteString(" AS created_at FROM logs WHERE type = ? AND logs.created_at >= ? AND logs.created_at < ? AND (")
+	args = append(args, LogTypeConsume, unixTime(windows[0].Start), unixTime(windows[len(windows)-1].End))
 	for i, w := range windows {
 		if i > 0 {
 			sb.WriteString(" OR ")
 		}
-		sb.WriteString("(created_at >= ? AND created_at < ?)")
-		args = append(args, w.Start, w.End)
+		sb.WriteString("(logs.created_at >= ? AND logs.created_at < ?)")
+		args = append(args, unixTime(w.Start), unixTime(w.End))
 	}
 	sb.WriteString(")")
 	trimmedKeyword := strings.TrimSpace(username)
@@ -187,7 +191,7 @@ func GetOffHoursUsage(startTs, endTs int64, startHour, endHour int, username str
 			args = append(args, likeKeyword)
 		}
 	}
-	sb.WriteString(" GROUP BY user_id, username, day_bucket, model_name, ip")
+	sb.WriteString(") AS audit_window GROUP BY user_id, username, day_bucket, model_name, ip")
 	sb.WriteString(fmt.Sprintf(" LIMIT %d", maxOffHoursGroupRows+1))
 
 	var rows []struct {

@@ -1513,7 +1513,7 @@ func findRegisteredUserIdsByOpenIDs(openIDs []string, registeredBefore int64) ([
 		Select("id").
 		Where("open_id IN ?", openIDs)
 	if registeredBefore > 0 {
-		query = query.Where("created_at <= ?", registeredBefore)
+		query = query.Where("created_at <= ?", time.Unix(registeredBefore, 0).UTC())
 	}
 	var userIds []int
 	if err := query.Scan(&userIds).Error; err != nil {

@@ -19,7 +19,7 @@ type QuotaData struct {
 	DisplayName string `json:"display_name" gorm:"->"`
 	AvatarUrl   string `json:"avatar_url" gorm:"->"`
 	ModelName   string `json:"model_name" gorm:"index:idx_qdt_model_user_name,priority:1;size:64;default:''"`
-	CreatedAt   int64  `json:"created_at" gorm:"bigint;index:idx_qdt_created_at,priority:2"`
+	CreatedAt   int64  `json:"created_at" gorm:"type:time;precision:3;serializer:unixseconds;index:idx_qdt_created_at,priority:2;autoCreateTime"`
 	UseGroup    string `json:"use_group" gorm:"index;size:64;default:''"`
 	TokenID     int    `json:"token_id" gorm:"index;default:0"`
 	ChannelID   int    `json:"channel_id" gorm:"index;default:0"`
@@ -158,7 +158,7 @@ func saveQuotaDataCache(ctx context.Context) {
 		// Each entry increments count, so an unchanged row cannot be a match.
 		result := db.Table("quota_data").
 			Where("user_id = ? and username = ? and model_name = ? and created_at = ? and use_group = ? and token_id = ? and channel_id = ? and node_name = ?",
-				quotaData.UserID, quotaData.Username, quotaData.ModelName, quotaData.CreatedAt, quotaData.UseGroup, quotaData.TokenID, quotaData.ChannelID, quotaData.NodeName).
+				quotaData.UserID, quotaData.Username, quotaData.ModelName, unixTime(quotaData.CreatedAt), quotaData.UseGroup, quotaData.TokenID, quotaData.ChannelID, quotaData.NodeName).
 			Updates(map[string]any{
 				"count":                  gorm.Expr("count + ?", quotaData.Count),
 				"quota":                  gorm.Expr("quota + ?", quotaData.Quota),
@@ -227,7 +227,7 @@ func GetQuotaDataByUsername(username string, startTime int64, endTime int64) (qu
 	// 从quota_data表中查询数据
 	query := DB.Table("quota_data").
 		Select("user_id, username, model_name, created_at, "+quotaDataTotals).
-		Where("created_at >= ? and created_at <= ?", startTime, endTime)
+		Where("created_at >= ? and created_at <= ?", unixTime(startTime), unixTime(endTime))
 	query, err = applyQuotaDataUsernameFilter(query, username)
 	if err != nil {
 		return nil, err
@@ -241,7 +241,7 @@ func GetQuotaDataByUsername(username string, startTime int64, endTime int64) (qu
 func GetQuotaDataByUserId(userId int, startTime int64, endTime int64) (quotaData []*QuotaData, err error) {
 	err = DB.Table("quota_data").
 		Select("user_id, username, model_name, created_at, "+quotaDataTotals).
-		Where("user_id = ? and created_at >= ? and created_at <= ?", userId, startTime, endTime).
+		Where("user_id = ? and created_at >= ? and created_at <= ?", userId, unixTime(startTime), unixTime(endTime)).
 		Group("user_id, username, model_name, created_at").
 		Find(&quotaData).Error
 	return quotaData, err
@@ -251,7 +251,7 @@ func GetQuotaDataGroupByUser(startTime int64, endTime int64) (quotaData []*Quota
 	err = DB.Table("quota_data").
 		Select("quota_data.user_id, quota_data.username, users.display_name, users.avatar_url, quota_data.created_at, sum(quota_data.count) as count, sum(quota_data.quota) as quota, sum(quota_data.token_used) as token_used, sum(quota_data.uncached_input_tokens) as uncached_input_tokens, sum(quota_data.uncached_output_tokens) as uncached_output_tokens, sum(quota_data.cache_read_tokens) as cache_read_tokens, sum(quota_data.cache_write_tokens) as cache_write_tokens, sum(quota_data.input_tokens) as input_tokens, sum(quota_data.cache_rate_read_tokens) as cache_rate_read_tokens").
 		Joins("LEFT JOIN users ON users.id = quota_data.user_id").
-		Where("quota_data.created_at >= ? and quota_data.created_at <= ?", startTime, endTime).
+		Where("quota_data.created_at >= ? and quota_data.created_at <= ?", unixTime(startTime), unixTime(endTime)).
 		Group("quota_data.user_id, quota_data.username, users.display_name, users.avatar_url, quota_data.created_at").
 		Find(&quotaData).Error
 	return quotaData, err
@@ -264,7 +264,7 @@ func GetAllQuotaDates(startTime int64, endTime int64, username string) (quotaDat
 
 	err = DB.Table("quota_data").
 		Select("model_name, created_at, "+quotaDataTotals).
-		Where("created_at >= ? and created_at <= ?", startTime, endTime).
+		Where("created_at >= ? and created_at <= ?", unixTime(startTime), unixTime(endTime)).
 		Group("model_name, created_at").
 		Find(&quotaData).Error
 	return quotaData, err

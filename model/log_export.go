@@ -27,7 +27,7 @@ type LogExportFilter struct {
 // LogExportRow selects only fields needed by the workbook. Other is parsed into
 // the small set of usage fields in the service and is never exported verbatim.
 type LogExportRow struct {
-	CreatedAt        int64
+	CreatedAt        int64 `gorm:"type:time;serializer:unixseconds"`
 	Type             int
 	ModelName        string
 	Quota            int64
@@ -48,10 +48,10 @@ func VisitLogExportRows(ctx context.Context, filter LogExportFilter, visit func(
 		tx = tx.Where("logs.type = ?", filter.Type)
 	}
 	if filter.StartTimestamp != 0 {
-		tx = tx.Where("logs.created_at >= ?", filter.StartTimestamp)
+		tx = tx.Where("logs.created_at >= ?", unixTime(filter.StartTimestamp))
 	}
 	if filter.EndTimestamp != 0 {
-		tx = tx.Where("logs.created_at <= ?", filter.EndTimestamp)
+		tx = tx.Where("logs.created_at <= ?", unixTime(filter.EndTimestamp))
 	}
 	var err error
 	if tx, err = filter.KeyNameFilter.apply(tx); err != nil {

@@ -45,7 +45,7 @@ func commitNotificationSnapshot(tx *gorm.DB, stage *NotificationRecord, oldKey s
 	}
 	return tx.Model(&pending).Updates(map[string]any{
 		"kind": notificationStorageCleanup, "storage_key": oldKey,
-		"lease_until": time.Now().Add(24 * time.Hour).Unix(),
+		"lease_until": time.Now().UTC().Truncate(time.Second).Add(24 * time.Hour),
 	}).Error
 }
 
@@ -88,8 +88,9 @@ func failNotificationSnapshot(id int, claim string) error {
 // abandoned uploads and replaced snapshots retain a grace period.
 func CleanupNotificationStorage(ctx context.Context, ids ...int) error {
 	db := DB.WithContext(ctx)
+	now := time.Now()
 	query := db.Where("lease_until < ? AND (kind = ? OR (kind = ? AND updated_at < ?))",
-		time.Now().Unix(), notificationStorageCleanup, notificationStoragePending, time.Now().Add(-24*time.Hour))
+		now.UTC().Truncate(time.Second), notificationStorageCleanup, notificationStoragePending, now.Add(-24*time.Hour))
 	if len(ids) > 0 {
 		query = query.Where("id IN ?", ids)
 	} else {
@@ -105,7 +106,10 @@ func CleanupNotificationStorage(ctx context.Context, ids ...int) error {
 			return errors.Join(append(cleanupErrors, err)...)
 		}
 		claim := uuid.NewString()
-		result := db.Model(&NotificationRecord{}).Where("id = ? AND kind = ? AND updated_at = ? AND lease_until < ?", candidate.ID, candidate.Kind, candidate.UpdatedAt, time.Now().Unix()).UpdateColumns(map[string]any{"kind": notificationStorageCleanup, "claim": claim, "lease_until": time.Now().Add(5 * time.Minute).Unix()})
+		leaseTime := time.Now().UTC().Truncate(time.Second)
+		result := db.Model(&NotificationRecord{}).
+			Where("id = ? AND kind = ? AND updated_at = ? AND lease_until < ?", candidate.ID, candidate.Kind, candidate.UpdatedAt, leaseTime).
+			UpdateColumns(map[string]any{"kind": notificationStorageCleanup, "claim": claim, "lease_until": leaseTime.Add(5 * time.Minute)})
 		if result.Error != nil {
 			return result.Error
 		}

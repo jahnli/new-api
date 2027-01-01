@@ -16,7 +16,7 @@ import (
 type OIDCSessionBinding struct {
 	SubjectKey string `json:"subject_key,omitempty" gorm:"type:char(64);index:idx_user_sessions_oidc_subject"`
 	SessionKey string `json:"session_key,omitempty" gorm:"type:char(64);index:idx_user_sessions_oidc_session"`
-	IssuedAt   int64  `json:"issued_at,omitempty" gorm:"type:bigint"`
+	IssuedAt   int64  `json:"issued_at,omitempty" gorm:"type:time;precision:3;serializer:unixseconds"`
 }
 
 // OIDCLogout is both a durable replay receipt and a revocation fence. Keeping
@@ -26,8 +26,8 @@ type OIDCLogout struct {
 	AssertionKey string `gorm:"type:char(64);primaryKey"`
 	SubjectKey   string `gorm:"type:char(64);index:idx_oidc_logouts_subject"`
 	SessionKey   string `gorm:"type:char(64);index:idx_oidc_logouts_session"`
-	IssuedAt     int64  `gorm:"type:bigint;not null"`
-	ExpiresAt    int64  `gorm:"type:bigint;not null;index"`
+	IssuedAt     int64  `gorm:"type:time;precision:3;serializer:unixseconds;not null"`
+	ExpiresAt    int64  `gorm:"type:time;precision:3;serializer:unixseconds;not null;index"`
 }
 
 func (OIDCLogout) TableName() string { return "oidc_logouts" }
@@ -60,14 +60,14 @@ func CheckOIDCSessionActive(tx *gorm.DB, binding OIDCSessionBinding) error {
 	if binding.SubjectKey == "" || binding.IssuedAt <= 0 {
 		return ErrUserSessionInvalid
 	}
-	query := tx.Model(&OIDCLogout{}).Where("expires_at > ?", time.Now().Unix())
+	query := tx.Model(&OIDCLogout{}).Where("expires_at > ?", unixTime(time.Now().Unix()))
 	if binding.SessionKey == "" {
-		query = query.Where("subject_key = ? AND session_key = ? AND issued_at >= ?", binding.SubjectKey, "", binding.IssuedAt)
+		query = query.Where("subject_key = ? AND session_key = ? AND issued_at >= ?", binding.SubjectKey, "", unixTime(binding.IssuedAt))
 	} else {
 		// A terminated provider SID must not be reopened by a later-issued ID
 		// token. Subject-wide logout still allows a genuinely new sign-in.
 		query = query.Where("((subject_key = ? AND session_key = ? AND issued_at >= ?) OR (session_key = ? AND (subject_key = ? OR subject_key = ?)))",
-			binding.SubjectKey, "", binding.IssuedAt, binding.SessionKey, "", binding.SubjectKey)
+			binding.SubjectKey, "", unixTime(binding.IssuedAt), binding.SessionKey, "", binding.SubjectKey)
 	}
 	var receipts []OIDCLogout
 	if err := query.Limit(1).Find(&receipts).Error; err != nil {
@@ -99,14 +99,14 @@ func ApplyOIDCLogout(receipt OIDCLogout) (int64, error) {
 	var count int64
 	for {
 		query := DB.Where("login_method = ? AND status = ? AND expires_at > ?",
-			"oauth:oidc", UserSessionStatusActive, time.Now().Unix())
+			"oauth:oidc", UserSessionStatusActive, unixTime(time.Now().Unix()))
 		if receipt.SubjectKey != "" {
 			query = query.Where("oidc_subject_key = ?", receipt.SubjectKey)
 		}
 		if receipt.SessionKey != "" {
 			query = query.Where("oidc_session_key = ?", receipt.SessionKey)
 		} else {
-			query = query.Where("oidc_issued_at <= ?", receipt.IssuedAt)
+			query = query.Where("oidc_issued_at <= ?", unixTime(receipt.IssuedAt))
 		}
 		var sessions []UserSession
 		if err := query.Order("sid").Limit(userSessionRevokeBatchSize).Find(&sessions).Error; err != nil {
@@ -128,5 +128,5 @@ func ApplyOIDCLogout(receipt OIDCLogout) (int64, error) {
 }
 
 func DeleteExpiredOIDCLogouts(now int64) error {
-	return DB.Where("expires_at < ?", now).Delete(&OIDCLogout{}).Error
+	return DB.Where("expires_at < ?", unixTime(now)).Delete(&OIDCLogout{}).Error
 }

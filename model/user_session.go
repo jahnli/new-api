@@ -47,14 +47,14 @@ type UserSession struct {
 	Status              string `json:"status" gorm:"type:varchar(16);not null;index:idx_user_sessions_user_status_expiry,priority:2;index:idx_user_sessions_status_revoked,priority:1"`
 	RefreshHash         string `json:"-" gorm:"type:char(64);not null"`
 	PreviousRefreshHash string `json:"-" gorm:"type:varchar(64)"`
-	PreviousValidUntil  int64  `json:"-" gorm:"type:bigint;not null;default:0"`
+	PreviousValidUntil  int64  `json:"-" gorm:"type:time;precision:3;serializer:unixseconds;not null"`
 	LoginMethod         string `json:"login_method" gorm:"type:varchar(32);not null"`
 	IP                  string `json:"ip" gorm:"type:varchar(64)"`
 	UserAgent           string `json:"user_agent" gorm:"type:text"`
-	CreatedAt           int64  `json:"created_at" gorm:"autoCreateTime;column:created_at;index:idx_user_sessions_user_created,priority:2"`
-	LastActiveAt        int64  `json:"last_active_at" gorm:"type:bigint;not null;column:last_active_at"`
-	ExpiresAt           int64  `json:"expires_at" gorm:"type:bigint;not null;column:expires_at;index:idx_user_sessions_user_status_expiry,priority:3;index:idx_user_sessions_expires_at"`
-	RevokedAt           int64  `json:"revoked_at,omitempty" gorm:"type:bigint;not null;default:0;column:revoked_at;index:idx_user_sessions_status_revoked,priority:2"`
+	CreatedAt           int64  `json:"created_at" gorm:"type:time;precision:3;serializer:unixseconds;column:created_at;index:idx_user_sessions_user_created,priority:2;autoCreateTime"`
+	LastActiveAt        int64  `json:"last_active_at" gorm:"type:time;precision:3;serializer:unixseconds;not null;column:last_active_at"`
+	ExpiresAt           int64  `json:"expires_at" gorm:"type:time;precision:3;serializer:unixseconds;not null;column:expires_at;index:idx_user_sessions_user_status_expiry,priority:3;index:idx_user_sessions_expires_at"`
+	RevokedAt           int64  `json:"revoked_at,omitempty" gorm:"type:time;precision:3;serializer:unixseconds;not null;column:revoked_at;index:idx_user_sessions_status_revoked,priority:2"`
 	RevokedReason       string `json:"revoked_reason,omitempty" gorm:"type:varchar(64);column:revoked_reason"`
 
 	OIDC OIDCSessionBinding `json:"-" gorm:"embedded;embeddedPrefix:oidc_"`
@@ -202,7 +202,7 @@ func CountActiveUserSessions(userID int, now int64) (int64, error) {
 	}
 	var count int64
 	err := DB.Model(&UserSession{}).
-		Where("user_id = ? AND status = ? AND expires_at > ?", userID, UserSessionStatusActive, now).
+		Where("user_id = ? AND status = ? AND expires_at > ?", userID, UserSessionStatusActive, unixTime(now)).
 		Count(&count).Error
 	return count, err
 }
@@ -213,7 +213,7 @@ func CountUserSessionsCreatedSince(userID int, createdAfter int64) (int64, error
 	if userID < 0 || createdAfter <= 0 {
 		return 0, ErrUserSessionInvalid
 	}
-	query := DB.Model(&UserSession{}).Where("created_at > ?", createdAfter)
+	query := DB.Model(&UserSession{}).Where("created_at > ?", unixTime(createdAfter))
 	if userID > 0 {
 		query = query.Where("user_id = ?", userID)
 	}
@@ -418,8 +418,8 @@ func confirmUserSessionActiveSnapshot(session *UserSession) error {
 			session.SID,
 			session.UserID,
 			UserSessionStatusActive,
-			0,
-			time.Now().Unix(),
+			unixTime(0),
+			unixTime(time.Now().Unix()),
 			session.Version,
 			session.UserAuthVersion,
 		).
@@ -466,7 +466,7 @@ func ListActiveUserSessions(userID int, currentSID string, now int64) ([]UserSes
 			userID,
 			authVersion,
 			UserSessionStatusActive,
-			now,
+			unixTime(now),
 			currentSID,
 		).Limit(1).Find(&current).Error; err != nil {
 			return nil, err
@@ -482,7 +482,7 @@ func ListActiveUserSessions(userID int, currentSID string, now int64) ([]UserSes
 		userID,
 		authVersion,
 		UserSessionStatusActive,
-		now,
+		unixTime(now),
 	)
 	if currentSID != "" {
 		otherQuery = otherQuery.Where("sid <> ?", currentSID)
@@ -524,12 +524,12 @@ func RotateUserSessionRefresh(userID int, sid, presentedHash, nextHash string, n
 		if hmac.Equal([]byte(session.RefreshHash), []byte(presentedHash)) {
 			result := DB.Model(&UserSession{}).
 				Where("sid = ? AND user_id = ? AND status = ? AND revoked_at = ? AND expires_at > ? AND refresh_hash = ?",
-					sid, userID, UserSessionStatusActive, 0, now, presentedHash).
+					sid, userID, UserSessionStatusActive, unixTime(0), unixTime(now), presentedHash).
 				Updates(map[string]any{
 					"previous_refresh_hash": session.RefreshHash,
-					"previous_valid_until":  now + graceSeconds,
+					"previous_valid_until":  unixTime(now + graceSeconds),
 					"refresh_hash":          nextHash,
-					"last_active_at":        now,
+					"last_active_at":        unixTime(now),
 				})
 			if result.Error != nil {
 				return nil, result.Error
@@ -570,10 +570,10 @@ func RotateUserSessionRefresh(userID int, sid, presentedHash, nextHash string, n
 		}
 		result := DB.Model(&UserSession{}).
 			Where("sid = ? AND user_id = ? AND status = ? AND revoked_at = ? AND expires_at > ?",
-				sid, userID, UserSessionStatusActive, 0, now).
+				sid, userID, UserSessionStatusActive, unixTime(0), unixTime(now)).
 			Updates(map[string]any{
 				"status":         UserSessionStatusRevoked,
-				"revoked_at":     now,
+				"revoked_at":     unixTime(now),
 				"revoked_reason": "refresh_reuse",
 			})
 		if result.Error != nil {
@@ -623,7 +623,7 @@ func RevokeUserSession(userID int, sid, reason string) (bool, error) {
 		}
 		result := tx.Model(&UserSession{}).Where("sid = ? AND status = ?", sid, UserSessionStatusActive).Updates(map[string]any{
 			"status":         UserSessionStatusRevoked,
-			"revoked_at":     now,
+			"revoked_at":     unixTime(now),
 			"revoked_reason": reason,
 		})
 		if result.Error != nil {
@@ -677,7 +677,7 @@ func RevokeUserSessionByRefreshHash(sid, presentedHash, reason string) (bool, er
 		}
 		result := tx.Model(&UserSession{}).Where("sid = ? AND status = ?", sid, UserSessionStatusActive).Updates(map[string]any{
 			"status":         UserSessionStatusRevoked,
-			"revoked_at":     now,
+			"revoked_at":     unixTime(now),
 			"revoked_reason": reason,
 		})
 		if result.Error != nil {
@@ -728,7 +728,7 @@ func AdvanceUserSessionAuthVersion(userID int, sid string, expectedSessionVersio
 			Updates(map[string]any{
 				"version":           session.Version,
 				"user_auth_version": session.UserAuthVersion,
-				"last_active_at":    session.LastActiveAt,
+				"last_active_at":    unixTime(session.LastActiveAt),
 			})
 		if result.Error != nil {
 			return result.Error
@@ -768,7 +768,7 @@ func revokeUserSessions(userID int, excludedSID, reason string) (int64, error) {
 	now := time.Now().Unix()
 	var totalAffected int64
 	for {
-		query := DB.Where("user_id = ? AND status = ? AND expires_at > ?", userID, UserSessionStatusActive, now)
+		query := DB.Where("user_id = ? AND status = ? AND expires_at > ?", userID, UserSessionStatusActive, unixTime(now))
 		if excludedSID != "" {
 			query = query.Where("sid <> ?", excludedSID)
 		}
@@ -804,7 +804,7 @@ func revokeUserSessions(userID int, excludedSID, reason string) (int64, error) {
 			}
 			result := tx.Model(&UserSession{}).Where("sid IN ? AND status = ?", lockedSIDs, UserSessionStatusActive).Updates(map[string]any{
 				"status":         UserSessionStatusRevoked,
-				"revoked_at":     now,
+				"revoked_at":     unixTime(now),
 				"revoked_reason": reason,
 			})
 			affected = result.RowsAffected
@@ -854,11 +854,12 @@ func deleteExpiredUserSessionsBefore(expiredBefore, issuanceCutoff, revokedBefor
 		var sids []string
 		if err := DB.Model(&UserSession{}).
 			Where(
-				"expires_at < ? AND created_at <= ? AND (status <> ? OR revoked_at <= 0 OR revoked_at < ?)",
-				expiredBefore,
-				issuanceCutoff,
+				"expires_at < ? AND created_at <= ? AND (status <> ? OR revoked_at <= ? OR revoked_at < ?)",
+				unixTime(expiredBefore),
+				unixTime(issuanceCutoff),
 				UserSessionStatusRevoked,
-				revokedBefore,
+				unixTime(0),
+				unixTime(revokedBefore),
 			).
 			Order("expires_at").Limit(userSessionCleanupScanLimit).Pluck("sid", &sids).Error; err != nil {
 			return err
@@ -870,11 +871,12 @@ func deleteExpiredUserSessionsBefore(expiredBefore, issuanceCutoff, revokedBefor
 			end := min(start+userSessionCleanupBatchSize, len(sids))
 			if err := DB.Where("sid IN ?", sids[start:end]).
 				Where(
-					"expires_at < ? AND created_at <= ? AND (status <> ? OR revoked_at <= 0 OR revoked_at < ?)",
-					expiredBefore,
-					issuanceCutoff,
+					"expires_at < ? AND created_at <= ? AND (status <> ? OR revoked_at <= ? OR revoked_at < ?)",
+					unixTime(expiredBefore),
+					unixTime(issuanceCutoff),
 					UserSessionStatusRevoked,
-					revokedBefore,
+					unixTime(0),
+					unixTime(revokedBefore),
 				).
 				Delete(&UserSession{}).Error; err != nil {
 				return err
@@ -888,10 +890,11 @@ func deleteRevokedUserSessionsBefore(revokedBefore, issuanceCutoff int64) error 
 		var sids []string
 		if err := DB.Model(&UserSession{}).
 			Where(
-				"status = ? AND revoked_at > 0 AND revoked_at < ? AND created_at <= ?",
+				"status = ? AND revoked_at > ? AND revoked_at < ? AND created_at <= ?",
 				UserSessionStatusRevoked,
-				revokedBefore,
-				issuanceCutoff,
+				unixTime(0),
+				unixTime(revokedBefore),
+				unixTime(issuanceCutoff),
 			).
 			Order("revoked_at").Limit(userSessionCleanupScanLimit).Pluck("sid", &sids).Error; err != nil {
 			return err
@@ -903,10 +906,11 @@ func deleteRevokedUserSessionsBefore(revokedBefore, issuanceCutoff int64) error 
 			end := min(start+userSessionCleanupBatchSize, len(sids))
 			if err := DB.Where("sid IN ?", sids[start:end]).
 				Where(
-					"status = ? AND revoked_at > 0 AND revoked_at < ? AND created_at <= ?",
+					"status = ? AND revoked_at > ? AND revoked_at < ? AND created_at <= ?",
 					UserSessionStatusRevoked,
-					revokedBefore,
-					issuanceCutoff,
+					unixTime(0),
+					unixTime(revokedBefore),
+					unixTime(issuanceCutoff),
 				).
 				Delete(&UserSession{}).Error; err != nil {
 				return err

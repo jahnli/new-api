@@ -147,13 +147,13 @@ type User struct {
 	SalesUsers           []SalesUser                `json:"sales_users,omitempty" gorm:"-:all"`
 	OverviewDeptIDs      []string                   `json:"overview_dept_ids" gorm:"type:text;serializer:json;column:overview_dept_ids;default:'[]'"`
 	Status               int                        `json:"status" gorm:"type:int;default:1"`
-	DisableAt            *int64                     `json:"-" gorm:"type:bigint;index"`
+	DisableAt            *int64                     `json:"-" gorm:"type:time;precision:3;serializer:unixseconds;index"`
 	Email                string                     `json:"email" gorm:"index" validate:"max=50"`
 	OidcId               string                     `json:"oidc_id" gorm:"column:oidc_id;index"`
 	WeChatId             string                     `json:"wechat_id" gorm:"column:wechat_id;index"`
 	VerificationCode     string                     `json:"verification_code" gorm:"-:all"`
-	AccessToken          *string                    `json:"-" gorm:"type:char(32);column:access_token;uniqueIndex"` // Deprecated: 旧版面板访问令牌，仅在升级后的过渡期内使用；删除 users.access_token 列时一并移除。
-	AccessTokenCreatedAt *int64                     `json:"-" gorm:"type:bigint;column:access_token_created_at"`    // Deprecated: 旧版面板访问令牌，仅在升级后的过渡期内使用；删除 users.access_token 列时一并移除。
+	AccessToken          *string                    `json:"-" gorm:"type:char(32);column:access_token;uniqueIndex"`                               // Deprecated: 旧版面板访问令牌，仅在升级后的过渡期内使用；删除 users.access_token 列时一并移除。
+	AccessTokenCreatedAt *int64                     `json:"-" gorm:"type:time;precision:3;serializer:unixseconds;column:access_token_created_at"` // Deprecated: 旧版面板访问令牌，仅在升级后的过渡期内使用；删除 users.access_token 列时一并移除。
 	Quota                int                        `json:"quota" gorm:"type:bigint;default:0"`
 	UsedQuota            int                        `json:"used_quota" gorm:"type:bigint;default:0;column:used_quota"`
 	RequestCount         int                        `json:"request_count" gorm:"type:int;default:0;"`
@@ -164,8 +164,8 @@ type User struct {
 	Setting              string                     `json:"setting" gorm:"type:text;column:setting"`
 	Remark               string                     `json:"remark,omitempty" gorm:"type:varchar(255)" validate:"max=255"`
 	StripeCustomer       string                     `json:"stripe_customer" gorm:"type:varchar(64);column:stripe_customer;index"`
-	CreatedAt            int64                      `json:"created_at" gorm:"autoCreateTime;column:created_at"`
-	LastLoginAt          int64                      `json:"last_login_at" gorm:"default:0;column:last_login_at"`
+	CreatedAt            int64                      `json:"created_at" gorm:"type:time;precision:3;serializer:unixseconds;column:created_at;autoCreateTime"`
+	LastLoginAt          int64                      `json:"last_login_at" gorm:"type:time;precision:3;serializer:unixseconds;column:last_login_at"`
 	AuthVersion          int64                      `json:"-" gorm:"type:bigint;not null;default:1;column:auth_version"`
 	AvatarUrl            string                     `json:"avatar_url" gorm:"type:varchar(512);column:avatar_url;default:''"`
 	OpenId               string                     `json:"open_id" gorm:"type:varchar(64);column:open_id;default:''"`
@@ -1601,7 +1601,7 @@ func DeltaUpdateUserQuota(id int, delta int) (err error) {
 //}
 
 func UpdateUserLastLoginAt(id int) {
-	if err := DB.Model(&User{}).Where("id = ?", id).Update("last_login_at", common.GetTimestamp()).Error; err != nil {
+	if err := DB.Model(&User{}).Where("id = ?", id).Update("last_login_at", unixTime(common.GetTimestamp())).Error; err != nil {
 		common.SysLog(common.LogText("failed to update user last_login_at: %s", err.Error()))
 	}
 }

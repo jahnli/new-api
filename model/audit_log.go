@@ -37,7 +37,7 @@ type AuditLog struct {
 	OpenId      string     `json:"open_id" gorm:"-"`
 	Gender      int        `json:"gender" gorm:"-"`
 	ActorRole   int        `json:"actor_role"` // Immutable role of the actor when the event began, not the log owner.
-	CreatedAt   int64      `json:"created_at" gorm:"type:bigint;index:idx_audit_user_time,priority:2;index:idx_audit_token_time,priority:2;index;index:idx_audit_time_event,priority:1"`
+	CreatedAt   int64      `json:"created_at" gorm:"type:time;precision:3;serializer:unixseconds;index:idx_audit_user_time,priority:2;index:idx_audit_token_time,priority:2;index;index:idx_audit_time_event,priority:1;autoCreateTime"`
 	Category    string     `json:"category" gorm:"type:varchar(24);index"`
 	Action      string     `json:"action" gorm:"type:varchar(128)"`
 	TokenRef    string     `json:"token_ref" gorm:"type:varchar(64);index:idx_audit_token_time,priority:1"`
@@ -185,10 +185,10 @@ func GetAuditLogs(filter AuditLogFilter, start, limit, viewerRole int) ([]*Audit
 		query = query.Where("request_id = ?", filter.RequestId)
 	}
 	if filter.StartTimestamp > 0 {
-		query = query.Where("created_at >= ?", filter.StartTimestamp)
+		query = query.Where("created_at >= ?", unixTime(filter.StartTimestamp))
 	}
 	if filter.EndTimestamp > 0 {
-		query = query.Where("created_at <= ?", filter.EndTimestamp)
+		query = query.Where("created_at <= ?", unixTime(filter.EndTimestamp))
 	}
 	if filter.Success != nil {
 		query = query.Where("success = ?", *filter.Success)
@@ -285,16 +285,22 @@ func GetUserAccessTokenStatus(userId int) (*UserAccessTokenStatus, error) {
 // No TTL clause or usage-log cleanup integration is intentional.
 func MigrateAuditLogs() error {
 	if !common.UsingLogDatabase(common.DatabaseTypeClickHouse) {
+		if err := migrateTimeColumns(LOG_DB, &AuditLog{}); err != nil {
+			return err
+		}
 		return LOG_DB.AutoMigrate(&AuditLog{})
 	}
-	return LOG_DB.Exec(`CREATE TABLE IF NOT EXISTS audit_logs (
+	if err := LOG_DB.Exec(`CREATE TABLE IF NOT EXISTS audit_logs (
 		id Int64 DEFAULT 0, event_id String, user_id Int64, username String, actor_role Int32,
-		created_at Int64, category String, action String, token_ref String,
+		created_at DateTime64(3, 'UTC'), category String, action String, token_ref String,
 		auth_method String, ip String, user_agent String, method String, route String,
 		status Int32, success UInt8, request_id String, content String, other JSON
 	) ENGINE = MergeTree()
 	PARTITION BY toYYYYMM(toDateTime(created_at))
-	ORDER BY (created_at, event_id)`).Error
+	ORDER BY (created_at, event_id)`).Error; err != nil {
+		return err
+	}
+	return migrateClickHouseCreatedAt("audit_logs")
 }
 
 func ValidAuditCategory(category string) bool {

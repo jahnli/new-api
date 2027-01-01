@@ -6,6 +6,7 @@ import (
 	"maps"
 	"math"
 	"strings"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
@@ -31,8 +32,8 @@ type TopUp struct {
 	TradeNo         string   `json:"trade_no" gorm:"unique;type:varchar(255);index"`
 	PaymentMethod   string   `json:"payment_method" gorm:"type:varchar(50)"`
 	PaymentProvider string   `json:"payment_provider" gorm:"type:varchar(50);default:''"`
-	CreateTime      int64    `json:"create_time"`
-	CompleteTime    int64    `json:"complete_time"`
+	CreateTime      int64    `json:"create_time" gorm:"type:time;precision:3;serializer:unixseconds"`
+	CompleteTime    int64    `json:"complete_time" gorm:"type:time;precision:3;serializer:unixseconds"`
 	Status          string   `json:"status"`
 }
 
@@ -389,9 +390,9 @@ func Recharge(referenceId string, customerId string, callerIp string) (err error
 // topUpQueryWindowSeconds 限制充值记录查询的时间窗口（秒）。
 const topUpQueryWindowSeconds int64 = 30 * 24 * 60 * 60
 
-// topUpQueryCutoff 返回允许查询的最早 create_time（秒级 Unix 时间戳）。
-func topUpQueryCutoff() int64 {
-	return common.GetTimestamp() - topUpQueryWindowSeconds
+// topUpQueryCutoff 返回允许查询的最早充值时间。
+func topUpQueryCutoff() time.Time {
+	return unixTime(common.GetTimestamp() - topUpQueryWindowSeconds)
 }
 
 func GetUserTopUps(userId int, pageInfo *common.PageInfo) (topups []*TopUp, total int64, err error) {

@@ -13,7 +13,7 @@ type RequestMessage struct {
 	TokenId     int    `json:"token_id" gorm:"default:0"`
 	ModelName   string `json:"model_name" gorm:"default:''"`
 	RelayFormat string `json:"relay_format" gorm:"type:varchar(32);default:''"`
-	CreatedAt   int64  `json:"created_at" gorm:"bigint;index"`
+	CreatedAt   int64  `json:"created_at" gorm:"type:time;precision:3;serializer:unixseconds;index;autoCreateTime"`
 	UserContent string `json:"user_content" gorm:"type:text"`
 	Parameters  string `json:"parameters" gorm:"type:text"`
 }

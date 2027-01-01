@@ -256,11 +256,11 @@ func ApplyMetadataSync(updates []MetadataSyncUpdate, upstreamVendors map[string]
 					fields["vendor_id"] = vendorID
 				}
 			}
-			fields["updated_time"] = common.GetTimestamp()
+			fields["updated_time"] = unixTime(common.GetTimestamp())
 			if update.Create {
 				fields["model_name"] = update.ModelName
 				fields["sync_official"] = 1
-				fields["created_time"] = common.GetTimestamp()
+				fields["created_time"] = unixTime(common.GetTimestamp())
 				if err := tx.Model(&Model{}).Create(fields).Error; err != nil {
 					return err
 				}
